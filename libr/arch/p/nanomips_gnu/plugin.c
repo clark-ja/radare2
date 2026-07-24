@@ -1096,9 +1096,13 @@ static bool nanomips_esil_count_leading(RAnalOp *op, const NanomipsDecoded *deco
 static bool nanomips_esil_binary(RAnalOp *op, const NanomipsDecoded *decoded, const char *operation) {
 	const int dst_index = nanomips_esil_destination (decoded);
 	const NanomipsDecodedOperand *sources[3];
-	const int source_count = nanomips_esil_sources (decoded, sources, R_ARRAY_SIZE (sources));
-	if (dst_index < 0 || source_count < 2) {
+	int source_count = nanomips_esil_sources (decoded, sources, R_ARRAY_SIZE (sources));
+	if (dst_index < 0 || source_count < 1) {
 		return false;
+	}
+	if (source_count == 1) {
+		sources[1] = sources[0];
+		sources[0] = &decoded->operands[dst_index];
 	}
 	const char *dst = nanomips_esil_reg (&decoded->operands[dst_index]);
 	if (!strcmp (dst, "zero")) {

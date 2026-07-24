@@ -160,6 +160,24 @@ EXPECT=<<EOF
 EOF
 RUN
 
+NAME=nanoMIPS ESIL compact read-modify-write logic semantics
+FILE=malloc://64
+ARGS=-w -a nanomips -b 32
+CMDS=<<EOF
+wx 5c53
+s 0
+aei
+ar > /dev/null
+ar a1=0x5500
+ar a2=0xaa
+aes
+ar a2
+EOF
+EXPECT=<<EOF
+0x000055aa
+EOF
+RUN
+
 NAME=nanoMIPS ESIL signed, unsigned, and bit branch semantics
 FILE=malloc://1024
 ARGS=-w -a nanomips -b 32
