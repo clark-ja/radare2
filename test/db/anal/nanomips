@@ -70,6 +70,47 @@ fail: 0x00000016
 EOF
 RUN
 
+NAME=nanoMIPS stack, memory, and structured operand metadata
+FILE=-
+ARGS=-a nanomips -b 32
+CMDS=<<EOF
+wx 7a1c7a1d9d843260fd841f10
+s 0
+ao 4~address,opcode,type,stackop,stackptr,disp,ptr,ireg,refptr
+s 0
+aoj 1~{[].opex}
+EOF
+EXPECT=<<EOF
+address: 0x0
+opcode: save 112,fp,ra,s0-s7
+type: push
+stackop: inc
+stackptr: 112
+address: 0x2
+opcode: restore.jrc 112,fp,ra,s0-s7
+type: ret
+stackop: inc
+stackptr: 18446744073709551504
+address: 0x4
+opcode: lhu a0,50(sp)
+ptr: 0x00000032
+disp: 50
+refptr: 2
+type: load
+ireg: sp
+stackop: get
+address: 0x8
+opcode: sb a3,31(sp)
+ptr: 0x0000001f
+disp: 31
+refptr: 1
+type: store
+ireg: sp
+stackop: set
+{"operands":[{"type":"imm","value":112},{"type":"reglist","value":["s0","s1","s2","s3","s4","s5","s6","s7","fp","ra"]}]}
+EOF
+RUN
+
 NAME=nanoMIPS P32 register aliases
 FILE=-
 ARGS=-a nanomips -b 32
