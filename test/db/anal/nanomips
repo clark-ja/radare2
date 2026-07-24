@@ -15,3 +15,72 @@ EXPECT=<<EOF
 0x00000006   6             6080a5a50001  li a0,0x1a5a5
 EOF
 RUN
+
+NAME=nanoMIPS control flow and memory analysis
+FILE=-
+ARGS=-a nanomips -b 32
+CMDS=<<EOF
+wx a4880000cfdae0db0585002007a5ff880038e44b5585
+s 0
+ao 7~address,opcode,size,type,jump,fail,direction
+EOF
+EXPECT=<<EOF
+address: 0x0
+opcode: beqc a0,a1,0x00000004
+size: 4
+type: cjmp
+jump: 0x00000004
+direction: exec
+fail: 0x00000004
+address: 0x4
+opcode: beqc a0,a1,0x00000024
+size: 2
+type: cjmp
+jump: 0x00000024
+direction: exec
+fail: 0x00000006
+address: 0x6
+opcode: jrc ra
+size: 2
+type: ret
+direction: exec
+address: 0x8
+opcode: lbu a4,0(a1)
+size: 4
+type: load
+direction: read
+address: 0xc
+opcode: sb a4,-1(a3)
+size: 4
+type: store
+direction: write
+address: 0x10
+opcode: balc 0x00000012
+size: 2
+type: call
+jump: 0x00000012
+direction: exec
+fail: 0x00000012
+address: 0x12
+opcode: balrsc ra,a0
+size: 4
+type: rcall
+direction: exec
+fail: 0x00000016
+EOF
+RUN
+
+NAME=nanoMIPS P32 register aliases
+FILE=-
+ARGS=-a nanomips -b 32
+CMDS=drp~=PC,=SP,=BP,=RA,=A0,=A7,=R0
+EXPECT=<<EOF
+=PC	pc
+=SP	sp
+=BP	fp
+=RA	ra
+=A0	a0
+=A7	a7
+=R0	a0
+EOF
+RUN

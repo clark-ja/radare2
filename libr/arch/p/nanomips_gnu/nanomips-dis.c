@@ -1240,6 +1240,7 @@ _print_insn_nanomips (bfd_vma memaddr_base, struct disassemble_info *info)
   info->insn_type = dis_nonbranch;
   info->target = 0;
   info->target2 = 0;
+  info->private_data = NULL;
 
   status = (*info->read_memory_func) (memaddr, buffer, 2, info);
   if (status != 0)
@@ -1351,6 +1352,8 @@ _print_insn_nanomips (bfd_vma memaddr_base, struct disassemble_info *info)
 
 	  if (op->args[0])
 	    print_insn_args (info, op, decode, insn, memaddr, length);
+
+	  info->private_data = (void *) op;
 
 	  /* Figure out instruction type and branch delay information.  */
 	  if ((op->pinfo2 & INSN2_UNCOND_BRANCH) != 0)
