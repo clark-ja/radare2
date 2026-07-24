@@ -67,6 +67,13 @@ static const char *nanomips_gpr_name(unsigned int regno) {
 }
 
 static int nanomips_operand_access(const struct nanomips_opcode *opcode, int ordinal) {
+	if (ordinal == 1 && !strcmp (opcode->name, "swpc")) {
+		return R_PERM_R;
+	}
+	if (ordinal == 2 && (!strcmp (opcode->name, "scwp")
+			|| !strcmp (opcode->name, "scwpe"))) {
+		return R_PERM_R;
+	}
 	int access = 0;
 	if ((ordinal == 1 && (opcode->pinfo & INSN_READ_1))
 			|| (ordinal == 2 && (opcode->pinfo & INSN_READ_2))
@@ -650,6 +657,11 @@ static void nanomips_append_reg_mask(RVecRArchValue *values, ut32 reg_mask, int 
 
 static int nanomips_memory_base(const NanomipsDecoded *decoded) {
 	int i;
+	for (i = 0; i < decoded->count; i++) {
+		if (decoded->operands[i].kind == NANOMIPS_OPERAND_ADDRESS) {
+			return -1;
+		}
+	}
 	for (i = decoded->count - 1; i >= 0; i--) {
 		const NanomipsDecodedOperand *operand = &decoded->operands[i];
 		if (operand->kind == NANOMIPS_OPERAND_REG
@@ -1128,6 +1140,11 @@ static bool nanomips_esil_effective_address(RStrBuf *esil, const struct nanomips
 		return false;
 	}
 	const NanomipsDecodedOperand *base = &decoded->operands[base_index];
+	if (name_is (opcode, "llwp") || name_is (opcode, "llwpe")
+			|| name_is (opcode, "scwp") || name_is (opcode, "scwpe")) {
+		nanomips_esil_append_value (esil, base);
+		return true;
+	}
 	const NanomipsDecodedOperand *offset = NULL;
 	int i;
 	for (i = 1; i < base_index; i++) {
@@ -1167,7 +1184,6 @@ static bool nanomips_esil_scalar_memory(const struct nanomips_opcode *opcode) {
 		&& !name_is (opcode, "scwp")
 		&& !name_is (opcode, "scwpe")
 		&& !name_is (opcode, "swm")
-		&& !name_is (opcode, "swpc")
 		&& !name_is (opcode, "ualwm")
 		&& !name_is (opcode, "uaswm");
 }
@@ -1334,15 +1350,24 @@ static bool nanomips_esil_atomic_pair(RAnalOp *op, const struct nanomips_opcode 
 	return true;
 }
 
-static bool nanomips_esil_lwm(RAnalOp *op, const NanomipsDecoded *decoded) {
-	const int dst_index = nanomips_esil_destination (decoded);
+static unsigned int nanomips_multiple_reg(unsigned int first, int index, bool store) {
+	if (store && first == 0) {
+		return 0;
+	}
+	const unsigned int regno = first + index;
+	return regno < 32? regno: regno - 16;
+}
+
+static bool nanomips_esil_multiple_memory(RAnalOp *op, const struct nanomips_opcode *opcode, const NanomipsDecoded *decoded) {
+	const bool load = op->type == R_ANAL_OP_TYPE_LOAD;
 	const int base_index = nanomips_memory_base (decoded);
-	if (dst_index < 0 || base_index < 0) {
+	if (base_index < 0 || decoded->count < 4) {
 		return false;
 	}
-	const NanomipsDecodedOperand *dst = &decoded->operands[dst_index];
-	const NanomipsDecodedOperand *base = &decoded->operands[base_index];
-	const st64 displacement = nanomips_memory_displacement (decoded, base_index);
+	const NanomipsDecodedOperand *first = &decoded->operands[0];
+	if (!nanomips_esil_reg (first)) {
+		return false;
+	}
 	int count = 0;
 	int i;
 	for (i = base_index + 1; i < decoded->count; i++) {
@@ -1351,13 +1376,30 @@ static bool nanomips_esil_lwm(RAnalOp *op, const NanomipsDecoded *decoded) {
 			break;
 		}
 	}
-	if (count < 1 || count > 8 || dst->value + count > 32) {
+	if (count < 1 || count > 8
+			|| !nanomips_esil_effective_address (&op->esil, opcode, decoded, base_index)) {
 		return false;
 	}
 	for (i = 0; i < count; i++) {
-		r_strbuf_appendf (&op->esil, "%s%" PFMT64d ",%s,+,[4],%s,=",
-			i? ",": "", displacement + (i * 4),
-			nanomips_esil_reg (base), nanomips_gpr_name (dst->value + i));
+		const unsigned int regno = nanomips_multiple_reg (first->value, i, !load);
+		const char *reg = nanomips_gpr_name (regno);
+		if (i) {
+			r_strbuf_append (&op->esil, ",4,+");
+		}
+		if (load) {
+			r_strbuf_append (&op->esil, ",DUP,[4]");
+			if (regno == 0) {
+				r_strbuf_append (&op->esil, ",DROP");
+			} else {
+				r_strbuf_appendf (&op->esil, ",%s,=", reg);
+			}
+		} else {
+			r_strbuf_appendf (&op->esil, ",DUP,%s,SWAP,=[4]", reg);
+		}
+	}
+	r_strbuf_append (&op->esil, ",DROP");
+	if (!load) {
+		r_strbuf_append (&op->esil, ",0,llbit,=");
 	}
 	return true;
 }
@@ -1750,8 +1792,9 @@ static void nanomips_fill_esil(RAnalOp *op, const struct nanomips_opcode *opcode
 	} else if (name_is (opcode, "save") || name_is (opcode, "restore")
 			|| name_is (opcode, "restore.jrc")) {
 		nanomips_esil_save_restore (op, opcode, decoded);
-	} else if (name_is (opcode, "lwm")) {
-		nanomips_esil_lwm (op, decoded);
+	} else if (name_is (opcode, "lwm") || name_is (opcode, "swm")
+			|| name_is (opcode, "ualwm") || name_is (opcode, "uaswm")) {
+		nanomips_esil_multiple_memory (op, opcode, decoded);
 	} else if (name_is (opcode, "ll") || name_is (opcode, "lle")
 			|| name_is (opcode, "sc") || name_is (opcode, "sce")) {
 		nanomips_esil_atomic_memory (op, opcode, decoded);
