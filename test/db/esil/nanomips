@@ -469,3 +469,40 @@ EXPECT=<<EOF
 0x89abcdef
 EOF
 RUN
+
+NAME=nanoMIPS big-endian ESIL scalar and paired memory semantics
+FILE=malloc://1024
+ARGS=-w -a nanomips -b 32 -e cfg.bigendian=true
+CMDS=<<EOF
+wx a4854000a4854800a4855131a4855931
+wx 11223344 @ 0x100
+wx 01020304aabbccdd @ 0x120
+s 0
+aei
+ar > /dev/null
+ar a1=0x100
+aes
+ar a0
+ar a0=0x55667788
+ar a1=0x104
+aes
+p8 4 @ 0x104
+ar a1=0x120
+aes
+ar a0
+ar a2
+ar a0=0x10203040
+ar a2=0x50607080
+aes
+ar a0
+p8 8 @ 0x120
+EOF
+EXPECT=<<EOF
+0x11223344
+55667788
+0x01020304
+0xaabbccdd
+0x00000001
+1020304050607080
+EOF
+RUN
