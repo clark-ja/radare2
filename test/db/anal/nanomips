@@ -146,6 +146,29 @@ family: thrd
 EOF
 RUN
 
+NAME=nanoMIPS multithreading control analysis
+FILE=-
+ARGS=-a nanomips -b 32
+CMDS=<<EOF
+wx 0120b00a0120b00e0020b00a0020b00e
+ao 4~opcode,type,family
+EOF
+EXPECT=<<EOF
+opcode: dmt
+type: io
+family: thrd
+opcode: emt
+type: io
+family: thrd
+opcode: dvpe
+type: io
+family: thrd
+opcode: evpe
+type: io
+family: thrd
+EOF
+RUN
+
 NAME=nanoMIPS Evergreen bitfield and scaled-add classification
 FILE=-
 ARGS=-a nanomips -b 32
