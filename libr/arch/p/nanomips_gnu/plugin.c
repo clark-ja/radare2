@@ -488,7 +488,9 @@ static void classify_nonbranch(RAnalOp *op, const struct nanomips_opcode *opcode
 			|| has_prefix (opcode, "pref")
 			|| has_prefix (opcode, "tlb")
 			|| name_is (opcode, "di")
-			|| name_is (opcode, "ei")) {
+			|| name_is (opcode, "ei")
+			|| name_is (opcode, "dvp")
+			|| name_is (opcode, "evp")) {
 		op->type = R_ANAL_OP_TYPE_IO;
 	} else if (name_is (opcode, "syscall")) {
 		op->type = R_ANAL_OP_TYPE_SWI;
@@ -1699,6 +1701,26 @@ static bool nanomips_esil_interrupt_control(RAnalOp *op, const struct nanomips_o
 	return true;
 }
 
+static bool nanomips_esil_vp_control(RAnalOp *op, const struct nanomips_opcode *opcode, const NanomipsDecoded *decoded) {
+	const char *dst = NULL;
+	int i;
+	for (i = 0; i < decoded->count; i++) {
+		const NanomipsDecodedOperand *operand = &decoded->operands[i];
+		if (operand->kind == NANOMIPS_OPERAND_REG
+				&& operand->reg_type == OP_REG_GP
+				&& (operand->access & R_PERM_W)) {
+			dst = nanomips_gpr_name (operand->value);
+			break;
+		}
+	}
+	if (dst && strcmp (dst, "zero")) {
+		r_strbuf_appendf (&op->esil, "cp0_0_4,%s,=,", dst);
+	}
+	r_strbuf_appendf (&op->esil, "cp0_0_4,%s,cp0_0_4,=",
+		name_is (opcode, "dvp")? "1,|": "0xfffffffe,&");
+	return true;
+}
+
 static bool nanomips_esil_exception_return(RAnalOp *op, const struct nanomips_opcode *opcode) {
 	if (name_is (opcode, "deret")) {
 		r_strbuf_append (&op->esil, "cp0_24_0,pc,:=,0xbfffffff,cp0_23_0,&=");
@@ -2140,6 +2162,8 @@ static void nanomips_fill_esil(RAnalOp *op, const struct nanomips_opcode *opcode
 		nanomips_esil_cp0_transfer (op, opcode, decoded);
 	} else if (name_is (opcode, "di") || name_is (opcode, "ei")) {
 		nanomips_esil_interrupt_control (op, opcode, decoded);
+	} else if (name_is (opcode, "dvp") || name_is (opcode, "evp")) {
+		nanomips_esil_vp_control (op, opcode, decoded);
 	} else if (name_is (opcode, "eret") || name_is (opcode, "eretnc")
 			|| name_is (opcode, "deret")) {
 		nanomips_esil_exception_return (op, opcode);

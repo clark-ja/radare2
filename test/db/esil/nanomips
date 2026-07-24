@@ -814,3 +814,33 @@ EXPECT=<<EOF
 0x00000001
 EOF
 RUN
+
+NAME=nanoMIPS ESIL virtual-processor enable control
+FILE=malloc://64
+ARGS=-w -a nanomips -b 32
+CMDS=<<EOF
+wx 80209003802090070020900300209007
+s 0
+aei
+ar > /dev/null
+ar cp0_0_4=0x10
+aes
+ar a0
+ar cp0_0_4
+aes
+ar a0
+ar cp0_0_4
+aes
+ar cp0_0_4
+aes
+ar cp0_0_4
+EOF
+EXPECT=<<EOF
+0x00000010
+0x00000011
+0x00000011
+0x00000010
+0x00000011
+0x00000010
+EOF
+RUN
