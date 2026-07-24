@@ -57,9 +57,11 @@ ar fp=0x30303030
 ar ra=4
 ar s0=0x10101010
 ar s7=0x17171717
+ar llbit=1
 aes
 ar sp
 ar fp
+ar llbit
 pv4 @ 0x1f4
 pv4 @ 0x1f8
 pv4 @ 0x1fc
@@ -68,17 +70,20 @@ ar fp=0
 ar ra=0
 ar s0=0
 ar s7=0
+ar llbit=1
 aes
 ar sp
 ar fp
 ar ra
 ar s0
 ar s7
+ar llbit
 ar pc
 EOF
 EXPECT=<<EOF
 0x00000190
 0x00000190
+0x00000000
 0x10101010
 0x00000004
 0x30303030
@@ -88,6 +93,7 @@ EXPECT=<<EOF
 0x00000004
 0x10101010
 0x17171717
+0x00000001
 0x00000004
 EOF
 RUN
