@@ -1,5 +1,5 @@
 /* nanomips-formats.h
-   Copyright (C) 2018 Free Software Foundation, Inc.
+   Copyright (C) 2018-2022 Free Software Foundation, Inc.
    Contributed by MIPS Tech LLC.
    Written by Faraz Shahbazker <faraz.shahbazker@mips.com>
    Modified for radare2 integration by radare2 contributors, 2026-07-24.
