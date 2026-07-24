@@ -844,3 +844,45 @@ EXPECT=<<EOF
 0x00000010
 EOF
 RUN
+
+NAME=nanoMIPS ESIL CRC32 and CRC32C semantics
+FILE=malloc://64
+ARGS=-w -a nanomips -b 32
+CMDS=<<EOF
+wx 8520e8038520e8078520e80b8520e8138520e8178520e81b8420e80b
+s 0
+aei
+ar > /dev/null
+ar a1=0x89abcdef
+ar a0=0x12345678
+aes
+ar a0
+ar a0=0x12345678
+aes
+ar a0
+ar a0=0x12345678
+aes
+ar a0
+ar a0=0x12345678
+aes
+ar a0
+ar a0=0x12345678
+aes
+ar a0
+ar a0=0x12345678
+aes
+ar a0
+ar a0=0x89abcdef
+aes
+ar a0
+EOF
+EXPECT=<<EOF
+0x6e7932b1
+0x59dd4425
+0x40d55215
+0x4670acaa
+0xb54a8725
+0xa360621e
+0x00000000
+EOF
+RUN

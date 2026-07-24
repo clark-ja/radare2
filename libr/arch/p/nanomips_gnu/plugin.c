@@ -90,6 +90,9 @@ static int nanomips_operand_access(const struct nanomips_opcode *opcode, int ord
 			|| (ordinal == 2 && (opcode->pinfo & INSN_WRITE_2))) {
 		access |= R_PERM_W;
 	}
+	if (ordinal == 1 && r_str_startswith (opcode->name, "crc32")) {
+		access |= R_PERM_R;
+	}
 	return access;
 }
 
@@ -494,6 +497,8 @@ static void classify_nonbranch(RAnalOp *op, const struct nanomips_opcode *opcode
 		op->type = R_ANAL_OP_TYPE_IO;
 	} else if (name_is (opcode, "syscall")) {
 		op->type = R_ANAL_OP_TYPE_SWI;
+	} else if (has_prefix (opcode, "crc32")) {
+		op->type = R_ANAL_OP_TYPE_CRYPTO;
 	} else if (name_is (opcode, "break")
 			|| name_is (opcode, "sdbbp")
 			|| name_is (opcode, "sigrie")
@@ -1721,6 +1726,35 @@ static bool nanomips_esil_vp_control(RAnalOp *op, const struct nanomips_opcode *
 	return true;
 }
 
+static bool nanomips_esil_crc32(RAnalOp *op, const struct nanomips_opcode *opcode, const NanomipsDecoded *decoded) {
+	if (decoded->count < 2) {
+		return false;
+	}
+	const char *dst = nanomips_esil_reg (&decoded->operands[0]);
+	const char *src = nanomips_esil_reg (&decoded->operands[1]);
+	if (!dst || !src) {
+		return false;
+	}
+	if (!strcmp (dst, "zero")) {
+		r_strbuf_set (&op->esil, ",");
+		return true;
+	}
+	const char suffix = opcode->name[strlen (opcode->name) - 1];
+	const int width = suffix == 'b'? 8: suffix == 'h'? 16: 32;
+	const ut32 mask = width == 32? UT32_MAX: (1U << width) - 1;
+	const ut32 polynomial = r_str_startswith (opcode->name, "crc32c")
+		? 0x82f63b78
+		: 0xedb88320;
+	r_strbuf_appendf (&op->esil, "0x%x,%s,&,%s,^=", mask, src, dst);
+	int i;
+	for (i = 0; i < width; i++) {
+		r_strbuf_appendf (&op->esil,
+			",1,%s,&,?{,1,%s,>>,0x%x,^,%s,=,}{,1,%s,>>,%s,=,}",
+			dst, dst, polynomial, dst, dst, dst);
+	}
+	return true;
+}
+
 static bool nanomips_esil_exception_return(RAnalOp *op, const struct nanomips_opcode *opcode) {
 	if (name_is (opcode, "deret")) {
 		r_strbuf_append (&op->esil, "cp0_24_0,pc,:=,0xbfffffff,cp0_23_0,&=");
@@ -2164,6 +2198,8 @@ static void nanomips_fill_esil(RAnalOp *op, const struct nanomips_opcode *opcode
 		nanomips_esil_interrupt_control (op, opcode, decoded);
 	} else if (name_is (opcode, "dvp") || name_is (opcode, "evp")) {
 		nanomips_esil_vp_control (op, opcode, decoded);
+	} else if (has_prefix (opcode, "crc32")) {
+		nanomips_esil_crc32 (op, opcode, decoded);
 	} else if (name_is (opcode, "eret") || name_is (opcode, "eretnc")
 			|| name_is (opcode, "deret")) {
 		nanomips_esil_exception_return (op, opcode);
