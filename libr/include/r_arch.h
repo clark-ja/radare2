@@ -311,6 +311,7 @@ extern const RArchPlugin r_arch_plugin_mcs96;
 extern const RArchPlugin r_arch_plugin_mips_cs;
 extern const RArchPlugin r_arch_plugin_mips_gnu;
 extern const RArchPlugin r_arch_plugin_msp430;
+extern const RArchPlugin r_arch_plugin_nanomips;
 extern const RArchPlugin r_arch_plugin_nds32;
 extern const RArchPlugin r_arch_plugin_nios2;
 extern const RArchPlugin r_arch_plugin_null;
