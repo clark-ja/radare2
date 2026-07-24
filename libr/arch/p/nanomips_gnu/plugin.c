@@ -1039,6 +1039,35 @@ static bool nanomips_esil_binary(RAnalOp *op, const NanomipsDecoded *decoded, co
 	return true;
 }
 
+static bool nanomips_esil_multiply_high(RAnalOp *op, const NanomipsDecoded *decoded, bool sign) {
+	const int dst_index = nanomips_esil_destination (decoded);
+	const NanomipsDecodedOperand *sources[3];
+	const int source_count = nanomips_esil_sources (decoded, sources, R_ARRAY_SIZE (sources));
+	if (dst_index < 0 || source_count < 2) {
+		return false;
+	}
+	const char *dst = nanomips_esil_reg (&decoded->operands[dst_index]);
+	if (!strcmp (dst, "zero")) {
+		r_strbuf_set (&op->esil, ",");
+		return true;
+	}
+	if (sign) {
+		r_strbuf_append (&op->esil, "32,32,");
+		nanomips_esil_append_value (&op->esil, sources[1]);
+		r_strbuf_append (&op->esil, ",~,32,");
+		nanomips_esil_append_value (&op->esil, sources[0]);
+		r_strbuf_append (&op->esil, ",~");
+	} else {
+		r_strbuf_append (&op->esil, "32,");
+		nanomips_esil_append_value (&op->esil, sources[1]);
+		r_strbuf_append (&op->esil, ",0xffffffff,&,");
+		nanomips_esil_append_value (&op->esil, sources[0]);
+		r_strbuf_append (&op->esil, ",0xffffffff,&");
+	}
+	r_strbuf_appendf (&op->esil, ",*,>>,%s,=", dst);
+	return true;
+}
+
 static bool nanomips_esil_shift(RAnalOp *op, const NanomipsDecoded *decoded, const char *operation) {
 	const int dst_index = nanomips_esil_destination (decoded);
 	const NanomipsDecodedOperand *sources[3];
@@ -1873,6 +1902,10 @@ static void nanomips_fill_esil(RAnalOp *op, const struct nanomips_opcode *opcode
 		nanomips_esil_binary (op, decoded, "-");
 	} else if (name_is (opcode, "mul") || name_is (opcode, "mulu")) {
 		nanomips_esil_binary (op, decoded, "*");
+	} else if (name_is (opcode, "muh")) {
+		nanomips_esil_multiply_high (op, decoded, true);
+	} else if (name_is (opcode, "muhu")) {
+		nanomips_esil_multiply_high (op, decoded, false);
 	} else if (name_is (opcode, "div") || name_is (opcode, "divu")) {
 		nanomips_esil_binary (op, decoded, "/");
 	} else if (name_is (opcode, "mod") || name_is (opcode, "modu")) {

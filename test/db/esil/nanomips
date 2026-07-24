@@ -506,3 +506,40 @@ EXPECT=<<EOF
 1020304050607080
 EOF
 RUN
+
+NAME=nanoMIPS ESIL signed and unsigned multiply-high semantics
+FILE=malloc://64
+ARGS=-w -a nanomips -b 32
+CMDS=<<EOF
+wx c5205820c520d820c5205820c520d820c5205820c520d820
+s 0
+aei
+ar > /dev/null
+ar a1=0xfffffffe
+ar a2=3
+aes
+ar a0
+aes
+ar a0
+ar a1=0x80000000
+ar a2=2
+aes
+ar a0
+aes
+ar a0
+ar a1=0xffffffff
+ar a2=0xffffffff
+aes
+ar a0
+aes
+ar a0
+EOF
+EXPECT=<<EOF
+0xffffffff
+0x00000002
+0xffffffff
+0x00000001
+0x00000000
+0xfffffffe
+EOF
+RUN
