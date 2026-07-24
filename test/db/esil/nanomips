@@ -393,3 +393,79 @@ EXPECT=<<EOF
 0x00000000
 EOF
 RUN
+
+NAME=nanoMIPS ESIL aligned and unaligned multiple-word memory semantics
+FILE=malloc://1024
+ARGS=-w -a nanomips -b 32
+CMDS=<<EOF
+wx 9da400349da4003c9da401359da4013dfda70034
+wx 111111112222222233333333 @ 0x100
+wx ddccbbaa78563412efbeadde @ 0x121
+wx 010000000200000003000000 @ 0x160
+s 0
+aei
+ar > /dev/null
+ar sp=0x100
+aes
+ar a0
+ar a1
+ar a2
+ar sp=0x110
+ar llbit=1
+aes
+pv4 @ 0x110
+pv4 @ 0x114
+pv4 @ 0x118
+ar llbit
+ar sp=0x120
+aes
+ar a0
+ar a1
+ar a2
+ar sp=0x140
+aes
+pv4 @ 0x141
+pv4 @ 0x145
+pv4 @ 0x149
+ar sp=0x160
+aes
+ar ra
+ar s0
+ar s1
+EOF
+EXPECT=<<EOF
+0x11111111
+0x22222222
+0x33333333
+0x11111111
+0x22222222
+0x33333333
+0x00000000
+0xaabbccdd
+0x12345678
+0xdeadbeef
+0xaabbccdd
+0x12345678
+0xdeadbeef
+0x00000001
+0x00000002
+0x00000003
+EOF
+RUN
+
+NAME=nanoMIPS ESIL PC-relative word store semantics
+FILE=malloc://64
+ARGS=-w -a nanomips -b 32
+CMDS=<<EOF
+wx 8f6000000000
+s 0
+aei
+ar > /dev/null
+ar a0=0x89abcdef
+aes
+pv4 @ 6
+EOF
+EXPECT=<<EOF
+0x89abcdef
+EOF
+RUN
