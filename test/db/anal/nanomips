@@ -70,6 +70,49 @@ fail: 0x00000016
 EOF
 RUN
 
+NAME=nanoMIPS core and system opcode classification
+FILE=-
+ARGS=-a nanomips -b 32
+CMDS=<<EOF
+wx 002090010020d00100203f4b00203f5b0020080000204800008006c0008003c0008005c0e087003000a400390084003000207f4700207f5700207f0300207fc3
+ao 16~opcode,type
+EOF
+EXPECT=<<EOF
+opcode: neg zero,zero
+type: sub
+opcode: negu zero,zero
+type: sub
+opcode: clo zero,zero
+type: length
+opcode: clz zero,zero
+type: length
+opcode: seb zero,zero
+type: cast
+opcode: seh zero,zero
+type: cast
+opcode: sync
+type: sync
+opcode: ehb
+type: sync
+opcode: pause
+type: sync
+opcode: synci 0(zero)
+type: sync
+opcode: cache 0x0,0(zero)
+type: io
+opcode: pref 0x0,0(zero)
+type: io
+opcode: di
+type: io
+opcode: ei
+type: io
+opcode: tlbp
+type: io
+opcode: wait
+type: sync
+EOF
+RUN
+
 NAME=nanoMIPS Evergreen bitfield and scaled-add classification
 FILE=-
 ARGS=-a nanomips -b 32

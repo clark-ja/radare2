@@ -461,6 +461,17 @@ static void classify_nonbranch(RAnalOp *op, const struct nanomips_opcode *opcode
 		op->type = R_ANAL_OP_TYPE_PUSH;
 	} else if (name_is (opcode, "restore")) {
 		op->type = R_ANAL_OP_TYPE_POP;
+	} else if (has_prefix (opcode, "sync")
+			|| name_is (opcode, "ehb")
+			|| name_is (opcode, "pause")
+			|| name_is (opcode, "wait")) {
+		op->type = R_ANAL_OP_TYPE_SYNC;
+	} else if (has_prefix (opcode, "cache")
+			|| has_prefix (opcode, "pref")
+			|| has_prefix (opcode, "tlb")
+			|| name_is (opcode, "di")
+			|| name_is (opcode, "ei")) {
+		op->type = R_ANAL_OP_TYPE_IO;
 	} else if (name_is (opcode, "syscall")) {
 		op->type = R_ANAL_OP_TYPE_SWI;
 	} else if (name_is (opcode, "break")
@@ -476,6 +487,12 @@ static void classify_nonbranch(RAnalOp *op, const struct nanomips_opcode *opcode
 			|| name_is (opcode, "li")
 			|| name_is (opcode, "lui")) {
 		op->type = R_ANAL_OP_TYPE_MOV;
+	} else if (name_is (opcode, "clo")
+			|| name_is (opcode, "clz")) {
+		op->type = R_ANAL_OP_TYPE_LENGTH;
+	} else if (name_is (opcode, "seb")
+			|| name_is (opcode, "seh")) {
+		op->type = R_ANAL_OP_TYPE_CAST;
 	} else if (name_is (opcode, "addiupc")
 			|| name_is (opcode, "aluipc")
 			|| name_is (opcode, "lapc")
@@ -496,6 +513,8 @@ static void classify_nonbranch(RAnalOp *op, const struct nanomips_opcode *opcode
 			|| name_is (opcode, "lsa")) {
 		op->type = R_ANAL_OP_TYPE_ADD;
 	} else if (has_prefix (opcode, "sub")
+			|| name_is (opcode, "neg")
+			|| name_is (opcode, "negu")
 			|| name_is (opcode, "msub")
 			|| name_is (opcode, "msubu")) {
 		op->type = R_ANAL_OP_TYPE_SUB;
