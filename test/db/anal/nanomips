@@ -153,3 +153,181 @@ cc.p32.ret1=a1
 default.cc=p32
 EOF
 RUN
+
+# Mediatek Evergreen MOLY.NR15.R3.MP.V29.5.P119 md1rom at 0x90f7b22a.
+# The instruction boundaries and text were cross-checked with GNU objdump.
+NAME=nanoMIPS Evergreen mixed-width function analysis
+FILE=-
+ARGS=-a nanomips -b 32 -m 0x90f7b22a
+CMDS=<<EOF
+e io.cache=true
+wx 221e40170412a68458216016e6846121bd840410a6845c81fd840d10a2b4c617a6846021bd840c10f0d8169a6a3880170774e360ee339e0083bd02d25e3801d2221f
+ao 24~address,opcode,size,type,jump,fail,disp,ireg,refptr,stackop,stackptr,direction
+EOF
+EXPECT=<<EOF
+address: 0x90f7b22a
+opcode: save 32,ra,s0
+size: 2
+type: push
+stackop: inc
+stackptr: 32
+address: 0x90f7b22c
+opcode: lw a2,0(a0)
+refptr: 4
+size: 2
+type: load
+ireg: a0
+direction: read
+address: 0x90f7b22e
+opcode: move s0,a0
+size: 2
+type: mov
+address: 0x90f7b230
+opcode: lbu a1,344(a2)
+disp: 344
+refptr: 1
+size: 4
+type: load
+ireg: a2
+direction: read
+address: 0x90f7b234
+opcode: lw a0,0(a2)
+refptr: 4
+size: 2
+type: load
+ireg: a2
+direction: read
+address: 0x90f7b236
+opcode: lbu a3,353(a2)
+disp: 353
+refptr: 1
+size: 4
+type: load
+ireg: a2
+direction: read
+address: 0x90f7b23a
+opcode: sb a1,4(sp)
+disp: 4
+refptr: 1
+size: 4
+type: store
+ireg: sp
+direction: write
+stackop: set
+address: 0x90f7b23e
+opcode: lw a1,348(a2)
+disp: 348
+refptr: 4
+size: 4
+type: load
+ireg: a2
+direction: read
+address: 0x90f7b242
+opcode: sb a3,13(sp)
+disp: 13
+refptr: 1
+size: 4
+type: store
+ireg: sp
+direction: write
+stackop: set
+address: 0x90f7b246
+opcode: sw a1,8(sp)
+disp: 8
+refptr: 4
+size: 2
+type: store
+ireg: sp
+direction: write
+stackop: set
+address: 0x90f7b248
+opcode: lw a3,24(a0)
+disp: 24
+refptr: 4
+size: 2
+type: load
+ireg: a0
+direction: read
+address: 0x90f7b24a
+opcode: lbu a1,352(a2)
+disp: 352
+refptr: 1
+size: 4
+type: load
+ireg: a2
+direction: read
+address: 0x90f7b24e
+opcode: sb a1,12(sp)
+disp: 12
+refptr: 1
+size: 4
+type: store
+ireg: sp
+direction: write
+stackop: set
+address: 0x90f7b252
+opcode: jalrc a3
+size: 2
+type: rcall
+direction: exec
+fail: 0x90f7b254
+address: 0x90f7b254
+opcode: beqzc a0,0x90f7b26c
+size: 2
+type: cjmp
+jump: 0x90f7b26c
+direction: exec
+fail: 0x90f7b256
+address: 0x90f7b256
+opcode: balc 0x90f7b2c2
+size: 2
+type: call
+jump: 0x90f7b2c2
+direction: exec
+fail: 0x90f7b258
+address: 0x90f7b258
+opcode: lw a3,0(s0)
+refptr: 4
+size: 2
+type: load
+ireg: s0
+direction: read
+address: 0x90f7b25a
+opcode: lw a4,0(a3)
+refptr: 4
+size: 2
+type: load
+ireg: a3
+direction: read
+address: 0x90f7b25c
+opcode: lapc a3,0x9195e650
+size: 6
+type: lea
+address: 0x90f7b262
+opcode: movep a1,a2,zero,a0
+size: 2
+type: mov
+address: 0x90f7b264
+opcode: li a0,2
+size: 2
+type: mov
+address: 0x90f7b266
+opcode: balc 0x90f7b2c6
+size: 2
+type: call
+jump: 0x90f7b2c6
+direction: exec
+fail: 0x90f7b268
+address: 0x90f7b268
+opcode: li a0,1
+size: 2
+type: mov
+address: 0x90f7b26a
+opcode: restore.jrc 32,ra,s0
+size: 2
+type: ret
+direction: exec
+stackop: inc
+stackptr: 18446744073709551584
+EOF
+RUN
