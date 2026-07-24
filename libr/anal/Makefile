@@ -48,6 +48,7 @@ OBJS+=d/cc-m68k-32.o
 OBJS+=d/cc-mips-16.o
 OBJS+=d/cc-mips-32.o
 OBJS+=d/cc-mips-64.o
+OBJS+=d/cc-nanomips-32.o
 OBJS+=d/cc-ppc-32.o
 OBJS+=d/cc-ppc-64.o
 OBJS+=d/cc-riscv-64.o
