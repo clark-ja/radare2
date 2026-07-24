@@ -628,3 +628,28 @@ EXPECT=<<EOF
 0x456789ab
 EOF
 RUN
+
+NAME=nanoMIPS ESIL conditional trap predicates
+FILE=malloc://64
+ARGS=-w -a nanomips -b 32
+CMDS=<<EOF
+wx c5200000c5200004
+s 0
+aei
+ar > /dev/null
+ar a1=1
+ar a2=2
+aes
+ar pc
+ar a2=1
+aes
+ar pc
+aoe 2 @ 0
+EOF
+EXPECT=<<EOF
+0x00000004
+0x00000008
+0x0 a2,a1,==,$z,?{,0,0,TRAP,}
+0x4 a2,a1,==,$z,!,?{,0,0,TRAP,}
+EOF
+RUN

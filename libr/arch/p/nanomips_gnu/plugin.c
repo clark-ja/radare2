@@ -1938,6 +1938,31 @@ static bool nanomips_esil_trap(RAnalOp *op, const NanomipsDecoded *decoded) {
 	return true;
 }
 
+static bool nanomips_esil_conditional_trap(RAnalOp *op, const NanomipsDecoded *decoded, bool equal) {
+	const NanomipsDecodedOperand *sources[3];
+	const int source_count = nanomips_esil_sources (decoded, sources, R_ARRAY_SIZE (sources));
+	if (source_count < 2) {
+		return false;
+	}
+	st64 code = 0;
+	int i;
+	for (i = 2; i < source_count; i++) {
+		if (sources[i]->kind == NANOMIPS_OPERAND_IMM) {
+			code = sources[i]->value;
+			break;
+		}
+	}
+	nanomips_esil_append_value (&op->esil, sources[1]);
+	r_strbuf_append (&op->esil, ",");
+	nanomips_esil_append_value (&op->esil, sources[0]);
+	r_strbuf_append (&op->esil, ",==,$z");
+	if (!equal) {
+		r_strbuf_append (&op->esil, ",!");
+	}
+	r_strbuf_appendf (&op->esil, ",?{,%" PFMT64d ",%" PFMT64d ",TRAP,}", code, code);
+	return true;
+}
+
 static bool nanomips_save_restore_info(const NanomipsDecoded *decoded, st64 *frame, ut32 *reg_mask) {
 	bool found_frame = false;
 	int i;
@@ -2139,6 +2164,10 @@ static void nanomips_fill_esil(RAnalOp *op, const struct nanomips_opcode *opcode
 		nanomips_esil_comparison (op, decoded, "<", true);
 	} else if (name_is (opcode, "sltiu") || name_is (opcode, "sltu")) {
 		nanomips_esil_comparison (op, decoded, "<", false);
+	} else if (name_is (opcode, "teq")) {
+		nanomips_esil_conditional_trap (op, decoded, true);
+	} else if (name_is (opcode, "tne")) {
+		nanomips_esil_conditional_trap (op, decoded, false);
 	} else if (name_is (opcode, "break") || name_is (opcode, "sdbbp")) {
 		nanomips_esil_trap (op, decoded);
 	}
