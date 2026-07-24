@@ -70,6 +70,26 @@ fail: 0x00000016
 EOF
 RUN
 
+NAME=nanoMIPS Evergreen bitfield and scaled-add classification
+FILE=-
+ARGS=-a nanomips -b 32
+CMDS=<<EOF
+wx 94220f32f782c0f3e080c0e3
+ao 3~address,opcode,type
+EOF
+EXPECT=<<EOF
+address: 0x0
+opcode: lsa a2,s4,s4,1
+type: add
+address: 0x4
+opcode: ext s7,s7,0,16
+type: and
+address: 0x8
+opcode: ins a3,zero,0,16
+type: or
+EOF
+RUN
+
 NAME=nanoMIPS PC-relative reference metadata
 FILE=-
 ARGS=-a nanomips -b 32 -m 0x906f4592
