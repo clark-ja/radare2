@@ -690,3 +690,32 @@ EXPECT=<<EOF
 0x2 8,8,TRAP
 EOF
 RUN
+
+NAME=nanoMIPS ESIL CP0 register transfers
+FILE=malloc://64
+ARGS=-w -a nanomips -b 32
+CMDS=<<EOF
+wx 8c2030008c2070088c2030f8
+s 0
+aei
+ar > /dev/null
+ar cp0_12_0=0x12345678
+aes
+ar a0
+ar a0=0xabcdef01
+aes
+ar cp0_12_1
+ar cp0_12_31=0x87654321
+aes
+ar a0
+ao 3~type
+EOF
+EXPECT=<<EOF
+0x12345678
+0xabcdef01
+0x87654321
+type: mov
+type: mov
+type: mov
+EOF
+RUN

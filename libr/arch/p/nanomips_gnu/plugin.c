@@ -67,6 +67,12 @@ static const char *nanomips_gpr_name(unsigned int regno) {
 }
 
 static int nanomips_operand_access(const struct nanomips_opcode *opcode, int ordinal) {
+	if (ordinal == 2 && !strcmp (opcode->name, "mfc0")) {
+		return R_PERM_R;
+	}
+	if (ordinal == 2 && !strcmp (opcode->name, "mtc0")) {
+		return R_PERM_W;
+	}
 	if (ordinal == 1 && !strcmp (opcode->name, "swpc")) {
 		return R_PERM_R;
 	}
@@ -359,6 +365,11 @@ static void nanomips_decode_operands(const struct nanomips_opcode *opcode, bfd_u
 			}
 			break;
 		case OP_CP0SEL:
+			result = nanomips_append_operand (decoded, opcode, NANOMIPS_OPERAND_IMM);
+			if (result) {
+				result->value = uval;
+			}
+			break;
 		case OP_DONT_CARE:
 		case OP_COPY_BITS:
 		default:
@@ -492,7 +503,9 @@ static void classify_nonbranch(RAnalOp *op, const struct nanomips_opcode *opcode
 			|| name_is (opcode, "movn")
 			|| name_is (opcode, "movz")
 			|| name_is (opcode, "li")
-			|| name_is (opcode, "lui")) {
+			|| name_is (opcode, "lui")
+			|| name_is (opcode, "mfc0")
+			|| name_is (opcode, "mtc0")) {
 		op->type = R_ANAL_OP_TYPE_MOV;
 	} else if (name_is (opcode, "clo")
 			|| name_is (opcode, "clz")) {
@@ -1615,6 +1628,57 @@ static bool nanomips_esil_multiple_memory(RAnalOp *op, const struct nanomips_opc
 	return true;
 }
 
+static bool nanomips_cp0_operands(const NanomipsDecoded *decoded, const char **gpr, unsigned int *regno, unsigned int *sel) {
+	const NanomipsDecodedOperand *cp0 = NULL;
+	const NanomipsDecodedOperand *select = NULL;
+	int i;
+	*gpr = NULL;
+	for (i = 0; i < decoded->count; i++) {
+		const NanomipsDecodedOperand *operand = &decoded->operands[i];
+		if (operand->kind == NANOMIPS_OPERAND_REG && operand->reg_type == OP_REG_GP) {
+			*gpr = nanomips_gpr_name (operand->value);
+		} else if (operand->kind == NANOMIPS_OPERAND_REG) {
+			cp0 = operand;
+		} else if (cp0 && operand->kind == NANOMIPS_OPERAND_IMM) {
+			select = operand;
+			break;
+		}
+	}
+	if (!*gpr || !cp0) {
+		return false;
+	}
+	if (cp0->reg_type == OP_REG_CP0) {
+		*regno = (unsigned int)cp0->value >> NANOMIPSOP_SH_CP0SEL;
+		*sel = (unsigned int)cp0->value & NANOMIPSOP_MASK_CP0SEL;
+		return true;
+	}
+	if ((cp0->reg_type == OP_REG_CP0SEL || cp0->reg_type == OP_REG_COPRO) && select) {
+		*regno = (unsigned int)cp0->value;
+		*sel = (unsigned int)select->value;
+		return *regno < 32 && *sel < 32;
+	}
+	return false;
+}
+
+static bool nanomips_esil_cp0_transfer(RAnalOp *op, const struct nanomips_opcode *opcode, const NanomipsDecoded *decoded) {
+	const char *gpr;
+	unsigned int regno;
+	unsigned int sel;
+	if (!nanomips_cp0_operands (decoded, &gpr, &regno, &sel)) {
+		return false;
+	}
+	if (name_is (opcode, "mfc0")) {
+		if (!strcmp (gpr, "zero")) {
+			r_strbuf_set (&op->esil, ",");
+		} else {
+			r_strbuf_appendf (&op->esil, "cp0_%u_%u,%s,=", regno, sel, gpr);
+		}
+	} else {
+		r_strbuf_appendf (&op->esil, "%s,cp0_%u_%u,=", gpr, regno, sel);
+	}
+	return true;
+}
+
 static bool nanomips_esil_direct_jump(RAnalOp *op, const NanomipsDecoded *decoded) {
 	const NanomipsDecodedOperand *address = nanomips_esil_address (decoded);
 	if (!address) {
@@ -2035,6 +2099,8 @@ static void nanomips_fill_esil(RAnalOp *op, const struct nanomips_opcode *opcode
 			|| name_is (opcode, "pause")
 			|| name_is (opcode, "wait")) {
 		r_strbuf_set (&op->esil, ",");
+	} else if (name_is (opcode, "mfc0") || name_is (opcode, "mtc0")) {
+		nanomips_esil_cp0_transfer (op, opcode, decoded);
 	} else if (name_is (opcode, "save") || name_is (opcode, "restore")
 			|| name_is (opcode, "restore.jrc")) {
 		nanomips_esil_save_restore (op, opcode, decoded);
@@ -2378,7 +2444,20 @@ static char *regs(RArchSession *as) {
 		"gpr	lladdr	.32	140	0\n"
 		"gpr	llbit	.32	144	0\n"
 		"gpr	llsize	.32	148	0\n";
-	return strdup (profile);
+	RStrBuf *result = r_strbuf_new (profile);
+	if (!result) {
+		return NULL;
+	}
+	unsigned int regno;
+	unsigned int sel;
+	for (regno = 0; regno < 32; regno++) {
+		for (sel = 0; sel < 32; sel++) {
+			const unsigned int offset = 152 + 4 * (regno * 32 + sel);
+			r_strbuf_appendf (result, "gpr\tcp0_%u_%u\t.32\t%u\t0\n",
+				regno, sel, offset);
+		}
+	}
+	return r_strbuf_drain (result);
 }
 
 const RArchPlugin r_arch_plugin_nanomips = {
