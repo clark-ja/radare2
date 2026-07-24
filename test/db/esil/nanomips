@@ -297,3 +297,49 @@ EXPECT=<<EOF
 0x44444444
 EOF
 RUN
+
+NAME=nanoMIPS ESIL load-linked store-conditional reservation semantics
+FILE=malloc://1024
+ARGS=-w -a nanomips -b 32
+CMDS=<<EOF
+wx 85a4005185a4005985a4005985a4005185a40059
+wx 44332211 @ 0x100
+wx 88776655 @ 0x104
+s 0
+aei
+ar > /dev/null
+ar a1=0x100
+aes
+ar a0
+ar lladdr
+ar llbit
+ar a0=0xaabbccdd
+aes
+ar a0
+pv4 @ 0x100
+ar a0=0x11223344
+aes
+ar a0
+pv4 @ 0x100
+ar a1=0x100
+aes
+ar a0=0xdeadbeef
+ar a1=0x104
+aes
+ar a0
+pv4 @ 0x104
+ar llbit
+EOF
+EXPECT=<<EOF
+0x11223344
+0x00000100
+0x00000001
+0x00000001
+0xaabbccdd
+0x00000000
+0xaabbccdd
+0x00000000
+0x55667788
+0x00000000
+EOF
+RUN
