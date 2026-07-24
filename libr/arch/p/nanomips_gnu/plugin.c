@@ -1699,6 +1699,23 @@ static bool nanomips_esil_interrupt_control(RAnalOp *op, const struct nanomips_o
 	return true;
 }
 
+static bool nanomips_esil_exception_return(RAnalOp *op, const struct nanomips_opcode *opcode) {
+	if (name_is (opcode, "deret")) {
+		r_strbuf_append (&op->esil, "cp0_24_0,pc,:=,0xbfffffff,cp0_23_0,&=");
+		return true;
+	}
+	r_strbuf_append (&op->esil,
+		"4,cp0_12_0,&,?{,"
+		"cp0_30_0,pc,:=,0xfffffffb,cp0_12_0,&=,"
+		"}{,"
+		"cp0_14_0,pc,:=,0xfffffffd,cp0_12_0,&=,"
+		"}");
+	if (name_is (opcode, "eret")) {
+		r_strbuf_append (&op->esil, ",0,llbit,=");
+	}
+	return true;
+}
+
 static bool nanomips_esil_direct_jump(RAnalOp *op, const NanomipsDecoded *decoded) {
 	const NanomipsDecodedOperand *address = nanomips_esil_address (decoded);
 	if (!address) {
@@ -2123,6 +2140,9 @@ static void nanomips_fill_esil(RAnalOp *op, const struct nanomips_opcode *opcode
 		nanomips_esil_cp0_transfer (op, opcode, decoded);
 	} else if (name_is (opcode, "di") || name_is (opcode, "ei")) {
 		nanomips_esil_interrupt_control (op, opcode, decoded);
+	} else if (name_is (opcode, "eret") || name_is (opcode, "eretnc")
+			|| name_is (opcode, "deret")) {
+		nanomips_esil_exception_return (op, opcode);
 	} else if (name_is (opcode, "save") || name_is (opcode, "restore")
 			|| name_is (opcode, "restore.jrc")) {
 		nanomips_esil_save_restore (op, opcode, decoded);
