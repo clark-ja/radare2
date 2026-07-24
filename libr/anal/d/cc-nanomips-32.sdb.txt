@@ -1,0 +1,16 @@
+default.cc=p32
+
+p32=cc
+cc.p32.arg0=a0
+cc.p32.arg1=a1
+cc.p32.arg2=a2
+cc.p32.arg3=a3
+cc.p32.arg4=a4
+cc.p32.arg5=a5
+cc.p32.arg6=a6
+cc.p32.arg7=a7
+cc.p32.argn=stack
+cc.p32.ret0=a0
+cc.p32.ret1=a1
+cc.p32.clobber=at,t4,t5,a0,a1,a2,a3,a4,a5,a6,a7,t0,t1,t2,t3,t8,t9,ra
+cc.p32.preserve=s0,s1,s2,s3,s4,s5,s6,s7,gp,sp,fp

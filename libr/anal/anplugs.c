@@ -12,6 +12,7 @@ extern SdbGperf gperf_cc_m68k_32;
 extern SdbGperf gperf_cc_mips_16;
 extern SdbGperf gperf_cc_mips_32;
 extern SdbGperf gperf_cc_mips_64;
+extern SdbGperf gperf_cc_nanomips_32;
 extern SdbGperf gperf_cc_ppc_32;
 extern SdbGperf gperf_cc_ppc_64;
 extern SdbGperf gperf_cc_riscv_64;
@@ -51,6 +52,7 @@ static const SdbGperf *gperfs_cc[] = {
 	&gperf_cc_mips_16,
 	&gperf_cc_mips_32,
 	&gperf_cc_mips_64,
+	&gperf_cc_nanomips_32,
 	&gperf_cc_ppc_32,
 	&gperf_cc_ppc_64,
 	&gperf_cc_riscv_64,

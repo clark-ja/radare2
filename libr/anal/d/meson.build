@@ -7,6 +7,7 @@ sdb_files = [
   'cc-mips-16',
   'cc-mips-32',
   'cc-mips-64',
+  'cc-nanomips-32',
   'cc-ppc-32',
   'cc-ppc-64',
   'cc-riscv-64',
