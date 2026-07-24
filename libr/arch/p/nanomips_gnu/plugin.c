@@ -1068,6 +1068,33 @@ static bool nanomips_esil_multiply_high(RAnalOp *op, const NanomipsDecoded *deco
 	return true;
 }
 
+static bool nanomips_esil_division(RAnalOp *op, const NanomipsDecoded *decoded, bool sign, bool remainder) {
+	const int dst_index = nanomips_esil_destination (decoded);
+	const NanomipsDecodedOperand *sources[3];
+	const int source_count = nanomips_esil_sources (decoded, sources, R_ARRAY_SIZE (sources));
+	if (dst_index < 0 || source_count < 2) {
+		return false;
+	}
+	const char *dst = nanomips_esil_reg (&decoded->operands[dst_index]);
+	if (!strcmp (dst, "zero")) {
+		r_strbuf_set (&op->esil, ",");
+		return true;
+	}
+	if (sign) {
+		r_strbuf_append (&op->esil, "32,");
+		nanomips_esil_append_value (&op->esil, sources[1]);
+		r_strbuf_append (&op->esil, ",~,32,");
+		nanomips_esil_append_value (&op->esil, sources[0]);
+		r_strbuf_appendf (&op->esil, ",~,%s,%s,=", remainder? "~%": "~/", dst);
+	} else {
+		nanomips_esil_append_value (&op->esil, sources[1]);
+		r_strbuf_append (&op->esil, ",0xffffffff,&,");
+		nanomips_esil_append_value (&op->esil, sources[0]);
+		r_strbuf_appendf (&op->esil, ",0xffffffff,&,%s,%s,=", remainder? "%": "/", dst);
+	}
+	return true;
+}
+
 static bool nanomips_esil_shift(RAnalOp *op, const NanomipsDecoded *decoded, const char *operation) {
 	const int dst_index = nanomips_esil_destination (decoded);
 	const NanomipsDecodedOperand *sources[3];
@@ -1906,10 +1933,14 @@ static void nanomips_fill_esil(RAnalOp *op, const struct nanomips_opcode *opcode
 		nanomips_esil_multiply_high (op, decoded, true);
 	} else if (name_is (opcode, "muhu")) {
 		nanomips_esil_multiply_high (op, decoded, false);
-	} else if (name_is (opcode, "div") || name_is (opcode, "divu")) {
-		nanomips_esil_binary (op, decoded, "/");
-	} else if (name_is (opcode, "mod") || name_is (opcode, "modu")) {
-		nanomips_esil_binary (op, decoded, "%");
+	} else if (name_is (opcode, "div")) {
+		nanomips_esil_division (op, decoded, true, false);
+	} else if (name_is (opcode, "divu")) {
+		nanomips_esil_division (op, decoded, false, false);
+	} else if (name_is (opcode, "mod")) {
+		nanomips_esil_division (op, decoded, true, true);
+	} else if (name_is (opcode, "modu")) {
+		nanomips_esil_division (op, decoded, false, true);
 	} else if (name_is (opcode, "and") || name_is (opcode, "andi")) {
 		nanomips_esil_binary (op, decoded, "&");
 	} else if (name_is (opcode, "or") || name_is (opcode, "ori")) {
