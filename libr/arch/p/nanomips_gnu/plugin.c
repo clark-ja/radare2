@@ -532,7 +532,11 @@ static void classify_nonbranch(RAnalOp *op, const struct nanomips_opcode *opcode
 			|| name_is (opcode, "di")
 			|| name_is (opcode, "ei")
 			|| name_is (opcode, "dvp")
-			|| name_is (opcode, "evp")) {
+			|| name_is (opcode, "evp")
+			|| name_is (opcode, "dmt")
+			|| name_is (opcode, "emt")
+			|| name_is (opcode, "dvpe")
+			|| name_is (opcode, "evpe")) {
 		op->type = R_ANAL_OP_TYPE_IO;
 	} else if (name_is (opcode, "syscall")) {
 		op->type = R_ANAL_OP_TYPE_SWI;
