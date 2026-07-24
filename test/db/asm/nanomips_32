@@ -1,0 +1,9 @@
+d "addiu t4,t4,1" 4990
+d "nop" 008000c0
+d "li a0,0x1a5a5" 8060a5a50100
+d "dvp a0" 95209003
+d "add a0,a1,a2" c5201025
+d "balrsc ra,a0" e44b5585
+d "beqc a0,a1,0x00000004" a4880000
+d "beqc a0,a1,0x00000020" cfda
+d "jrc ra" e0db

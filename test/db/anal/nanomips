@@ -1,0 +1,17 @@
+NAME=nanoMIPS mixed-width little and big endian disassembly
+FILE=-
+CMDS=<<EOF
+rasm2 -a nanomips -b32 -D 4990008000c08060a5a50100
+?e --
+rasm2 -e -a nanomips -b32 -D 90498000c0006080a5a50001
+EOF
+EXPECT=<<EOF
+0x00000000   2                     4990  addiu t4,t4,1
+0x00000002   4                 008000c0  nop
+0x00000006   6             8060a5a50100  li a0,0x1a5a5
+--
+0x00000000   2                     9049  addiu t4,t4,1
+0x00000002   4                 8000c000  nop
+0x00000006   6             6080a5a50001  li a0,0x1a5a5
+EOF
+RUN
