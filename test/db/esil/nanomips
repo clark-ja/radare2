@@ -886,3 +886,32 @@ EXPECT=<<EOF
 0x00000000
 EOF
 RUN
+
+NAME=nanoMIPS ESIL previous shadow-register transfers
+FILE=malloc://64
+ARGS=-w -a nanomips -b 32
+CMDS=<<EOF
+wx 85207fe185207ff105207fe105207ff1
+s 0
+aei
+ar > /dev/null
+ar pgpr_5=0x12345678
+aes
+ar a0
+ar a1=0xabcdef01
+aes
+ar pgpr_4
+ar zero=0
+aes
+ar zero
+ar pgpr_0=0
+aes
+ar pgpr_0
+EOF
+EXPECT=<<EOF
+0x12345678
+0xabcdef01
+0x00000000
+0x00000000
+EOF
+RUN
