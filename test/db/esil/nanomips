@@ -915,3 +915,32 @@ EXPECT=<<EOF
 0x00000000
 EOF
 RUN
+
+NAME=nanoMIPS ESIL hardware-register reads
+FILE=malloc://64
+ARGS=-w -a nanomips -b 32
+CMDS=<<EOF
+wx 8220c0018420c0119f20c0f90020c001
+s 0
+aei
+ar > /dev/null
+ar hwr_2_0=0x12345678
+ar hwr_4_2=0xabcdef01
+ar hwr_31_31=0x87654321
+aes
+ar a0
+aes
+ar a0
+aes
+ar a0
+ar zero=0
+aes
+ar zero
+EOF
+EXPECT=<<EOF
+0x12345678
+0xabcdef01
+0x87654321
+0x00000000
+EOF
+RUN

@@ -36,6 +36,7 @@ static void nanomips_print_address_func(bfd_vma address, struct disassemble_info
 #define NANOMIPS_CP0_PROFILE_OFFSET 152
 #define NANOMIPS_CP0_PROFILE_REGS (32 * 32)
 #define NANOMIPS_PGPR_PROFILE_OFFSET (NANOMIPS_CP0_PROFILE_OFFSET + 4 * NANOMIPS_CP0_PROFILE_REGS)
+#define NANOMIPS_HWR_PROFILE_OFFSET (NANOMIPS_PGPR_PROFILE_OFFSET + 4 * 32)
 
 typedef enum {
 	NANOMIPS_OPERAND_NONE,
@@ -517,7 +518,8 @@ static void classify_nonbranch(RAnalOp *op, const struct nanomips_opcode *opcode
 			|| name_is (opcode, "mfc0")
 			|| name_is (opcode, "mtc0")
 			|| name_is (opcode, "rdpgpr")
-			|| name_is (opcode, "wrpgpr")) {
+			|| name_is (opcode, "wrpgpr")
+			|| name_is (opcode, "rdhwr")) {
 		op->type = R_ANAL_OP_TYPE_MOV;
 	} else if (name_is (opcode, "clo")
 			|| name_is (opcode, "clz")) {
@@ -1783,6 +1785,53 @@ static bool nanomips_esil_shadow_register(RAnalOp *op, const struct nanomips_opc
 	return true;
 }
 
+static bool nanomips_hwr_operands(const NanomipsDecoded *decoded, const char **gpr, unsigned int *regno, unsigned int *sel) {
+	const NanomipsDecodedOperand *hwr = NULL;
+	const NanomipsDecodedOperand *select = NULL;
+	int i;
+	*gpr = NULL;
+	for (i = 0; i < decoded->count; i++) {
+		const NanomipsDecodedOperand *operand = &decoded->operands[i];
+		if (operand->kind == NANOMIPS_OPERAND_REG && operand->reg_type == OP_REG_GP) {
+			*gpr = nanomips_gpr_name (operand->value);
+		} else if (operand->kind == NANOMIPS_OPERAND_REG) {
+			hwr = operand;
+		} else if (hwr && operand->kind == NANOMIPS_OPERAND_IMM) {
+			select = operand;
+			break;
+		}
+	}
+	if (!*gpr || !hwr) {
+		return false;
+	}
+	if (hwr->reg_type == OP_REG_HW) {
+		*regno = (unsigned int)hwr->value >> NANOMIPSOP_SH_HWRSEL;
+		*sel = (unsigned int)hwr->value & NANOMIPSOP_MASK_HWRSEL;
+		return true;
+	}
+	if ((hwr->reg_type == OP_REG_HWRSEL || hwr->reg_type == OP_REG_COPRO) && select) {
+		*regno = (unsigned int)hwr->value;
+		*sel = (unsigned int)select->value;
+		return *regno < 32 && *sel < 32;
+	}
+	return false;
+}
+
+static bool nanomips_esil_hardware_register(RAnalOp *op, const NanomipsDecoded *decoded) {
+	const char *gpr;
+	unsigned int regno;
+	unsigned int sel;
+	if (!nanomips_hwr_operands (decoded, &gpr, &regno, &sel)) {
+		return false;
+	}
+	if (!strcmp (gpr, "zero")) {
+		r_strbuf_set (&op->esil, ",");
+	} else {
+		r_strbuf_appendf (&op->esil, "hwr_%u_%u,%s,=", regno, sel, gpr);
+	}
+	return true;
+}
+
 static bool nanomips_esil_exception_return(RAnalOp *op, const struct nanomips_opcode *opcode) {
 	if (name_is (opcode, "deret")) {
 		r_strbuf_append (&op->esil, "cp0_24_0,pc,:=,0xbfffffff,cp0_23_0,&=");
@@ -2230,6 +2279,8 @@ static void nanomips_fill_esil(RAnalOp *op, const struct nanomips_opcode *opcode
 		nanomips_esil_crc32 (op, opcode, decoded);
 	} else if (name_is (opcode, "rdpgpr") || name_is (opcode, "wrpgpr")) {
 		nanomips_esil_shadow_register (op, opcode, decoded);
+	} else if (name_is (opcode, "rdhwr")) {
+		nanomips_esil_hardware_register (op, decoded);
 	} else if (name_is (opcode, "eret") || name_is (opcode, "eretnc")
 			|| name_is (opcode, "deret")) {
 		nanomips_esil_exception_return (op, opcode);
@@ -2592,6 +2643,13 @@ static char *regs(RArchSession *as) {
 	for (regno = 0; regno < 32; regno++) {
 		const unsigned int offset = NANOMIPS_PGPR_PROFILE_OFFSET + 4 * regno;
 		r_strbuf_appendf (result, "gpr\tpgpr_%u\t.32\t%u\t0\n", regno, offset);
+	}
+	for (regno = 0; regno < 32; regno++) {
+		for (sel = 0; sel < 32; sel++) {
+			const unsigned int offset = NANOMIPS_HWR_PROFILE_OFFSET + 4 * (regno * 32 + sel);
+			r_strbuf_appendf (result, "gpr\thwr_%u_%u\t.32\t%u\t0\n",
+				regno, sel, offset);
+		}
 	}
 	return r_strbuf_drain (result);
 }
