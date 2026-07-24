@@ -492,7 +492,8 @@ static void classify_nonbranch(RAnalOp *op, const struct nanomips_opcode *opcode
 		op->type = R_ANAL_OP_TYPE_CMP;
 	} else if (has_prefix (opcode, "add")
 			|| name_is (opcode, "madd")
-			|| name_is (opcode, "maddu")) {
+			|| name_is (opcode, "maddu")
+			|| name_is (opcode, "lsa")) {
 		op->type = R_ANAL_OP_TYPE_ADD;
 	} else if (has_prefix (opcode, "sub")
 			|| name_is (opcode, "msub")
@@ -506,7 +507,8 @@ static void classify_nonbranch(RAnalOp *op, const struct nanomips_opcode *opcode
 	} else if (has_prefix (opcode, "mod")
 			|| has_prefix (opcode, "rem")) {
 		op->type = R_ANAL_OP_TYPE_MOD;
-	} else if (has_prefix (opcode, "and")) {
+	} else if (has_prefix (opcode, "and")
+			|| name_is (opcode, "ext")) {
 		op->type = R_ANAL_OP_TYPE_AND;
 	} else if (has_prefix (opcode, "xor")) {
 		op->type = R_ANAL_OP_TYPE_XOR;
@@ -514,7 +516,8 @@ static void classify_nonbranch(RAnalOp *op, const struct nanomips_opcode *opcode
 		op->type = R_ANAL_OP_TYPE_NOR;
 	} else if (name_is (opcode, "not")) {
 		op->type = R_ANAL_OP_TYPE_NOT;
-	} else if (has_prefix (opcode, "or")) {
+	} else if (has_prefix (opcode, "or")
+			|| name_is (opcode, "ins")) {
 		op->type = R_ANAL_OP_TYPE_OR;
 	} else if (has_prefix (opcode, "sll")
 			|| has_prefix (opcode, "shll")) {
