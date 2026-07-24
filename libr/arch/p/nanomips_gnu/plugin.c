@@ -931,6 +931,83 @@ static bool nanomips_esil_assign(RAnalOp *op, const NanomipsDecoded *decoded) {
 	return false;
 }
 
+static bool nanomips_esil_unary_operands(const NanomipsDecoded *decoded, const char **dst, const NanomipsDecodedOperand **src) {
+	const int dst_index = nanomips_esil_destination (decoded);
+	const NanomipsDecodedOperand *sources[2];
+	if (dst_index < 0 || nanomips_esil_sources (decoded, sources, R_ARRAY_SIZE (sources)) < 1) {
+		return false;
+	}
+	*dst = nanomips_esil_reg (&decoded->operands[dst_index]);
+	*src = sources[0];
+	return true;
+}
+
+static bool nanomips_esil_negate(RAnalOp *op, const NanomipsDecoded *decoded) {
+	const char *dst;
+	const NanomipsDecodedOperand *src;
+	if (!nanomips_esil_unary_operands (decoded, &dst, &src)) {
+		return false;
+	}
+	if (!strcmp (dst, "zero")) {
+		r_strbuf_set (&op->esil, ",");
+		return true;
+	}
+	nanomips_esil_append_value (&op->esil, src);
+	r_strbuf_appendf (&op->esil, ",0,-,%s,=", dst);
+	return true;
+}
+
+static bool nanomips_esil_sign_extend(RAnalOp *op, const NanomipsDecoded *decoded, int bits) {
+	const char *dst;
+	const NanomipsDecodedOperand *src;
+	if (!nanomips_esil_unary_operands (decoded, &dst, &src)) {
+		return false;
+	}
+	if (!strcmp (dst, "zero")) {
+		r_strbuf_set (&op->esil, ",");
+		return true;
+	}
+	const ut32 mask = bits == 8? 0xff: 0xffff;
+	const ut32 sign = bits == 8? 0x80: 0x8000;
+	const ut32 high = bits == 8? 0xffffff00: 0xffff0000;
+	r_strbuf_appendf (&op->esil, "0x%x,", mask);
+	nanomips_esil_append_value (&op->esil, src);
+	r_strbuf_appendf (&op->esil, ",&,DUP,0x%x,&,?{,0x%x,|,},%s,=",
+		sign, high, dst);
+	return true;
+}
+
+static bool nanomips_esil_count_leading(RAnalOp *op, const NanomipsDecoded *decoded, bool ones) {
+	const char *dst;
+	const NanomipsDecodedOperand *src;
+	if (!nanomips_esil_unary_operands (decoded, &dst, &src)) {
+		return false;
+	}
+	if (!strcmp (dst, "zero")) {
+		r_strbuf_set (&op->esil, ",");
+		return true;
+	}
+	if (ones) {
+		r_strbuf_append (&op->esil, "0xffffffff,");
+	}
+	nanomips_esil_append_value (&op->esil, src);
+	r_strbuf_appendf (&op->esil, "%s,!,?{,32,%s,=,BREAK,},",
+		ones? ",^": "", dst);
+	if (ones) {
+		r_strbuf_append (&op->esil, "0xffffffff,");
+	}
+	nanomips_esil_append_value (&op->esil, src);
+	r_strbuf_appendf (&op->esil, "%s,%s,=,0,"
+		"%s,0xffff0000,&,!,?{,16,%s,<<=,16,+,},"
+		"%s,0xff000000,&,!,?{,8,%s,<<=,8,+,},"
+		"%s,0xf0000000,&,!,?{,4,%s,<<=,4,+,},"
+		"%s,0xc0000000,&,!,?{,2,%s,<<=,2,+,},"
+		"%s,0x80000000,&,!,?{,1,+,},%s,=",
+		ones? ",^": "", dst, dst, dst, dst, dst, dst, dst,
+		dst, dst, dst, dst);
+	return true;
+}
+
 static bool nanomips_esil_binary(RAnalOp *op, const NanomipsDecoded *decoded, const char *operation) {
 	const int dst_index = nanomips_esil_destination (decoded);
 	const NanomipsDecodedOperand *sources[3];
@@ -1603,6 +1680,16 @@ static void nanomips_fill_esil(RAnalOp *op, const struct nanomips_opcode *opcode
 		nanomips_esil_lui (op, decoded);
 	} else if (name_is (opcode, "aluipc")) {
 		nanomips_esil_aluipc (op, decoded);
+	} else if (name_is (opcode, "neg") || name_is (opcode, "negu")) {
+		nanomips_esil_negate (op, decoded);
+	} else if (name_is (opcode, "seb")) {
+		nanomips_esil_sign_extend (op, decoded, 8);
+	} else if (name_is (opcode, "seh")) {
+		nanomips_esil_sign_extend (op, decoded, 16);
+	} else if (name_is (opcode, "clz")) {
+		nanomips_esil_count_leading (op, decoded, false);
+	} else if (name_is (opcode, "clo")) {
+		nanomips_esil_count_leading (op, decoded, true);
 	} else if (name_is (opcode, "movn")) {
 		nanomips_esil_conditional_move (op, decoded, false);
 	} else if (name_is (opcode, "movz")) {

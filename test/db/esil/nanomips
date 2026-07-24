@@ -176,6 +176,55 @@ EXPECT=<<EOF
 EOF
 RUN
 
+NAME=nanoMIPS ESIL unary integer transformation semantics
+FILE=malloc://1024
+ARGS=-w -a nanomips -b 32
+CMDS=<<EOF
+wx a0209021a020d021852008008520480085203f5b85203f4b85203f5b85203f4b84203f5b
+s 0
+aei
+ar > /dev/null
+ar a1=1
+aes
+ar a0
+ar a1=0x80000000
+aes
+ar a0
+ar a1=0x80
+aes
+ar a0
+ar a1=0x8001
+aes
+ar a0
+ar a1=0x00100000
+aes
+ar a0
+ar a1=0xff0fffff
+aes
+ar a0
+ar a1=0
+aes
+ar a0
+ar a1=0xffffffff
+aes
+ar a0
+ar a0=0x10
+aes
+ar a0
+EOF
+EXPECT=<<EOF
+0xffffffff
+0x80000000
+0xffffff80
+0xffff8001
+0x0000000b
+0x00000008
+0x00000020
+0x00000020
+0x0000001b
+EOF
+RUN
+
 NAME=nanoMIPS ESIL load-multiple and register-pair move semantics
 FILE=malloc://1024
 ARGS=-w -a nanomips -b 32
