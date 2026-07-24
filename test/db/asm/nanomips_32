@@ -7,3 +7,4 @@ d "balrsc ra,a0" e44b5585
 d "beqc a0,a1,0x00000004" a4880000
 d "beqc a0,a1,0x00000020" cfda
 d "jrc ra" e0db
+d "lapc a0,0x25a44a58" 8360c0043595 0x906f4592

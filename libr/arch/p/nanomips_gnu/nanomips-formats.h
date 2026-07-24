@@ -18,7 +18,7 @@
    along with this program; see the file COPYING3. If not,
    see <http://www.gnu.org/licenses/>.  */
 
-#include "libiberty.h"
+#include "../../include/libiberty.h"
 
 #define INT_BIAS(SIZE, LSB, MAX_VAL, BIAS, SHIFT, PRINT_HEX)		\
   {									\

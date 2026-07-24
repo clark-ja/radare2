@@ -115,6 +115,9 @@ if user_plugins.contains('mips')
   bp_plugins += [ 'mips' ]
   asm_plugins += [ 'mips' ]
 endif
+if user_plugins.contains('nanomips') and use_gpl
+  arch_plugins += [ 'nanomips' ]
+endif
 if user_plugins.contains('dalvik')
   bin_plugins += [ 'dex' ]
   arch_plugins += [ 'dalvik' ]
@@ -213,6 +216,7 @@ if get_option('plugins') == ''
       'loongarch_gnu',
       'm68k_gnu',
       'mips_gnu',
+      'nanomips',
       'nds32',
       'pdp11',
       'ppc_gnu',

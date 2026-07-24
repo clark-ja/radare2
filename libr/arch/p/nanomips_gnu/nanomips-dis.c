@@ -21,11 +21,11 @@
    Foundation, Inc., 51 Franklin Street - Fifth Floor, Boston,
    MA 02110-1301, USA.  */
 
-#include "sysdep.h"
+#include "../../include/sysdep.h"
 #include "../../include/disas-asm.h"
-#include "libiberty.h"
+#include "../../include/libiberty.h"
 #include "nanomips.h"
-#include "opintl.h"
+#include "../../include/opintl.h"
 
 
 /* FIXME: These should be shared with gdb somehow.  */
