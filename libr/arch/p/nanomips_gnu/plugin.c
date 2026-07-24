@@ -1679,6 +1679,26 @@ static bool nanomips_esil_cp0_transfer(RAnalOp *op, const struct nanomips_opcode
 	return true;
 }
 
+static bool nanomips_esil_interrupt_control(RAnalOp *op, const struct nanomips_opcode *opcode, const NanomipsDecoded *decoded) {
+	const char *dst = NULL;
+	int i;
+	for (i = 0; i < decoded->count; i++) {
+		const NanomipsDecodedOperand *operand = &decoded->operands[i];
+		if (operand->kind == NANOMIPS_OPERAND_REG
+				&& operand->reg_type == OP_REG_GP
+				&& (operand->access & R_PERM_W)) {
+			dst = nanomips_gpr_name (operand->value);
+			break;
+		}
+	}
+	if (dst && strcmp (dst, "zero")) {
+		r_strbuf_appendf (&op->esil, "cp0_12_0,%s,=,", dst);
+	}
+	r_strbuf_appendf (&op->esil, "cp0_12_0,%s,cp0_12_0,=",
+		name_is (opcode, "di")? "0xfffffffe,&": "1,|");
+	return true;
+}
+
 static bool nanomips_esil_direct_jump(RAnalOp *op, const NanomipsDecoded *decoded) {
 	const NanomipsDecodedOperand *address = nanomips_esil_address (decoded);
 	if (!address) {
@@ -2101,6 +2121,8 @@ static void nanomips_fill_esil(RAnalOp *op, const struct nanomips_opcode *opcode
 		r_strbuf_set (&op->esil, ",");
 	} else if (name_is (opcode, "mfc0") || name_is (opcode, "mtc0")) {
 		nanomips_esil_cp0_transfer (op, opcode, decoded);
+	} else if (name_is (opcode, "di") || name_is (opcode, "ei")) {
+		nanomips_esil_interrupt_control (op, opcode, decoded);
 	} else if (name_is (opcode, "save") || name_is (opcode, "restore")
 			|| name_is (opcode, "restore.jrc")) {
 		nanomips_esil_save_restore (op, opcode, decoded);

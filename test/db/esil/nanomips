@@ -719,3 +719,33 @@ type: mov
 type: mov
 EOF
 RUN
+
+NAME=nanoMIPS ESIL interrupt enable control
+FILE=malloc://64
+ARGS=-w -a nanomips -b 32
+CMDS=<<EOF
+wx 80207f4780207f5700207f4700207f57
+s 0
+aei
+ar > /dev/null
+ar cp0_12_0=5
+aes
+ar a0
+ar cp0_12_0
+aes
+ar a0
+ar cp0_12_0
+aes
+ar cp0_12_0
+aes
+ar cp0_12_0
+EOF
+EXPECT=<<EOF
+0x00000005
+0x00000004
+0x00000004
+0x00000005
+0x00000004
+0x00000005
+EOF
+RUN
