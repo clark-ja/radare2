@@ -25,8 +25,8 @@ static int symbol_at_address(bfd_vma addr, struct disassemble_info *info) {
 static void memory_error_func(int status, bfd_vma memaddr, struct disassemble_info *info) {
 }
 
-DECLARE_GENERIC_PRINT_ADDRESS_FUNC_NOGLOBALS()
-DECLARE_GENERIC_FPRINTF_FUNC_NOGLOBALS()
+DECLARE_GENERIC_PRINT_ADDRESS_FUNC_NOGLOBALS ()
+DECLARE_GENERIC_FPRINTF_FUNC_NOGLOBALS ()
 
 static void nanomips_print_address_func(bfd_vma address, struct disassemble_info *info) {
 	generic_print_address_func ((ut32)address, info);
@@ -39,7 +39,6 @@ static void nanomips_print_address_func(bfd_vma address, struct disassemble_info
 #define NANOMIPS_HWR_PROFILE_OFFSET (NANOMIPS_PGPR_PROFILE_OFFSET + 4 * 32)
 
 typedef enum {
-	NANOMIPS_OPERAND_NONE,
 	NANOMIPS_OPERAND_REG,
 	NANOMIPS_OPERAND_IMM,
 	NANOMIPS_OPERAND_ADDRESS,
@@ -57,7 +56,7 @@ typedef struct {
 
 typedef struct {
 	NanomipsDecodedOperand operands[NANOMIPS_MAX_OPERANDS];
-	int count;
+	ut8 count;
 } NanomipsDecoded;
 
 static const char *nanomips_gpr_name(unsigned int regno) {
@@ -104,10 +103,26 @@ static NanomipsDecodedOperand *nanomips_append_operand(NanomipsDecoded *decoded,
 	if (decoded->count >= NANOMIPS_MAX_OPERANDS) {
 		return NULL;
 	}
-	NanomipsDecodedOperand *result = &decoded->operands[decoded->count++];
+	NanomipsDecodedOperand *result = &decoded->operands[decoded->count];
+	decoded->count++;
 	result->kind = kind;
 	result->access = nanomips_operand_access (opcode, decoded->count);
 	return result;
+}
+
+static void nanomips_append_immediate(NanomipsDecoded *decoded, const struct nanomips_opcode *opcode, st64 value) {
+	NanomipsDecodedOperand *operand = nanomips_append_operand (decoded, opcode, NANOMIPS_OPERAND_IMM);
+	if (operand) {
+		operand->value = value;
+	}
+}
+
+static void nanomips_append_register(NanomipsDecoded *decoded, const struct nanomips_opcode *opcode, enum nanomips_reg_operand_type type, unsigned int regno) {
+	NanomipsDecodedOperand *operand = nanomips_append_operand (decoded, opcode, NANOMIPS_OPERAND_REG);
+	if (operand) {
+		operand->reg_type = type;
+		operand->value = regno;
+	}
 }
 
 static ut16 nanomips_read_u16(const ut8 *bytes, bool big_endian) {
@@ -214,17 +229,11 @@ static void nanomips_decode_operands(const struct nanomips_opcode *opcode, bfd_u
 		case OP_INT:
 		case OP_IMM_INT:
 			state.last_int = nanomips_decode_int_operand ((const struct nanomips_int_operand *)operand, uval);
-			result = nanomips_append_operand (decoded, opcode, NANOMIPS_OPERAND_IMM);
-			if (result) {
-				result->value = (st32)state.last_int;
-			}
+			nanomips_append_immediate (decoded, opcode, (st32)state.last_int);
 			break;
 		case OP_MAPPED_INT:
 			state.last_int = ((const struct nanomips_mapped_int_operand *)operand)->int_map[uval];
-			result = nanomips_append_operand (decoded, opcode, NANOMIPS_OPERAND_IMM);
-			if (result) {
-				result->value = (st32)state.last_int;
-			}
+			nanomips_append_immediate (decoded, opcode, (st32)state.last_int);
 			break;
 		case OP_MSB: {
 			const struct nanomips_msb_operand *msb = (const struct nanomips_msb_operand *)operand;
@@ -232,10 +241,7 @@ static void nanomips_decode_operands(const struct nanomips_opcode *opcode, bfd_u
 			if (msb->add_lsb) {
 				value -= state.last_int;
 			}
-			result = nanomips_append_operand (decoded, opcode, NANOMIPS_OPERAND_IMM);
-			if (result) {
-				result->value = value;
-			}
+			nanomips_append_immediate (decoded, opcode, value);
 			break;
 		}
 		case OP_REG:
@@ -244,11 +250,7 @@ static void nanomips_decode_operands(const struct nanomips_opcode *opcode, bfd_u
 		case OP_BASE_CHECK_OFFSET: {
 			const struct nanomips_reg_operand *reg = (const struct nanomips_reg_operand *)operand;
 			uval = nanomips_decode_reg_operand (reg, uval);
-			result = nanomips_append_operand (decoded, opcode, NANOMIPS_OPERAND_REG);
-			if (result) {
-				result->reg_type = reg->reg_type;
-				result->value = uval;
-			}
+			nanomips_append_register (decoded, opcode, reg->reg_type, uval);
 			state.last_reg_type = reg->reg_type;
 			state.last_regno = uval;
 			if (!state.seen_dest) {
@@ -290,11 +292,7 @@ static void nanomips_decode_operands(const struct nanomips_opcode *opcode, bfd_u
 		}
 		case OP_CHECK_PREV:
 		case OP_NON_ZERO_REG:
-			result = nanomips_append_operand (decoded, opcode, NANOMIPS_OPERAND_REG);
-			if (result) {
-				result->reg_type = OP_REG_GP;
-				result->value = uval & 31;
-			}
+			nanomips_append_register (decoded, opcode, OP_REG_GP, uval & 31);
 			state.last_reg_type = OP_REG_GP;
 			state.last_regno = uval & 31;
 			if (!state.seen_dest) {
@@ -317,46 +315,30 @@ static void nanomips_decode_operands(const struct nanomips_opcode *opcode, bfd_u
 			}
 			break;
 		case OP_REPEAT_PREV_REG:
-			result = nanomips_append_operand (decoded, opcode, NANOMIPS_OPERAND_REG);
-			if (result) {
-				result->reg_type = state.last_reg_type;
-				result->value = state.last_regno;
-			}
+			nanomips_append_register (decoded, opcode, state.last_reg_type, state.last_regno);
 			break;
 		case OP_REPEAT_DEST_REG:
-			result = nanomips_append_operand (decoded, opcode, NANOMIPS_OPERAND_REG);
-			if (result) {
-				result->reg_type = state.last_reg_type;
-				result->value = state.dest_regno;
-			}
+			nanomips_append_register (decoded, opcode, state.last_reg_type, state.dest_regno);
 			break;
 		case OP_HI20_PCREL:
 		case OP_HI20_SCALE:
 		case OP_HI20_INT:
 			state.last_int = nanomips_decode_hi20_int_operand (operand, uval);
-			result = nanomips_append_operand (decoded, opcode, NANOMIPS_OPERAND_IMM);
-			if (result) {
-				result->value = (st32)state.last_int;
-			}
+			nanomips_append_immediate (decoded, opcode, (st32)state.last_int);
 			break;
 		case OP_IMM_WORD: {
 			const struct nanomips_int_operand *int_op = (const struct nanomips_int_operand *)operand;
 			state.last_int = ((uval >> 16) & 0xffff) | (uval << 16);
 			state.last_int += int_op->bias;
-			result = nanomips_append_operand (decoded, opcode, NANOMIPS_OPERAND_IMM);
-			if (result) {
-				result->value = (st32)state.last_int;
-			}
+			nanomips_append_immediate (decoded, opcode, (st32)state.last_int);
 			break;
 		}
 		case OP_INT_WORD:
 		case OP_GPREL_WORD:
 		case OP_UINT_WORD:
 			state.last_int = ((uval >> 16) & 0xffff) | (uval << 16);
-			result = nanomips_append_operand (decoded, opcode, NANOMIPS_OPERAND_IMM);
-			if (result) {
-				result->value = operand->type == OP_UINT_WORD? state.last_int: (st32)state.last_int;
-			}
+			nanomips_append_immediate (decoded, opcode,
+				operand->type == OP_UINT_WORD? state.last_int: (st32)state.last_int);
 			break;
 		case OP_PC_WORD:
 			result = nanomips_append_operand (decoded, opcode, NANOMIPS_OPERAND_ADDRESS);
@@ -366,16 +348,10 @@ static void nanomips_decode_operands(const struct nanomips_opcode *opcode, bfd_u
 			}
 			break;
 		case OP_NEG_INT:
-			result = nanomips_append_operand (decoded, opcode, NANOMIPS_OPERAND_IMM);
-			if (result) {
-				result->value = -(st64)uval;
-			}
+			nanomips_append_immediate (decoded, opcode, -(st64)uval);
 			break;
 		case OP_CP0SEL:
-			result = nanomips_append_operand (decoded, opcode, NANOMIPS_OPERAND_IMM);
-			if (result) {
-				result->value = uval;
-			}
+			nanomips_append_immediate (decoded, opcode, uval);
 			break;
 		case OP_DONT_CARE:
 		case OP_COPY_BITS:
@@ -432,7 +408,21 @@ static bool is_indirect_call(const struct nanomips_opcode *opcode) {
 		|| name_is (opcode, "balrsc");
 }
 
-static bool is_return(const struct nanomips_opcode *opcode, const char *mnemonic) {
+static bool nanomips_reads_gpr(const NanomipsDecoded *decoded, unsigned int regno) {
+	int i;
+	for (i = 0; i < decoded->count; i++) {
+		const NanomipsDecodedOperand *operand = &decoded->operands[i];
+		if (operand->kind == NANOMIPS_OPERAND_REG
+				&& operand->reg_type == OP_REG_GP
+				&& operand->value == regno
+				&& (operand->access & R_PERM_R)) {
+			return true;
+		}
+	}
+	return false;
+}
+
+static bool is_return(const struct nanomips_opcode *opcode, const NanomipsDecoded *decoded) {
 	if (name_is (opcode, "restore.jrc")
 			|| name_is (opcode, "jraddiusp")
 			|| name_is (opcode, "eret")
@@ -441,7 +431,7 @@ static bool is_return(const struct nanomips_opcode *opcode, const char *mnemonic
 		return true;
 	}
 	return (name_is (opcode, "jrc") || name_is (opcode, "jrc.hb"))
-		&& mnemonic && (strstr (mnemonic, " ra") || strstr (mnemonic, "\tra"));
+		&& nanomips_reads_gpr (decoded, 31);
 }
 
 static bool has_prefix(const struct nanomips_opcode *opcode, const char *prefix) {
@@ -492,7 +482,10 @@ static void classify_family(RAnalOp *op, const struct nanomips_opcode *opcode) {
 			|| name_is (opcode, "dvp")
 			|| name_is (opcode, "evp")) {
 		op->family = R_ANAL_OP_FAMILY_VIRT;
-	} else if (opcode->ase & ASE_MT) {
+	} else if ((opcode->ase & ASE_MT)
+			|| has_prefix (opcode, "sync")
+			|| name_is (opcode, "ehb")
+			|| name_is (opcode, "pause")) {
 		op->family = R_ANAL_OP_FAMILY_THREAD;
 	} else if (opcode->ase & (ASE_TLB | ASE_GINV)
 			|| has_prefix (opcode, "cache")
@@ -507,10 +500,6 @@ static void classify_family(RAnalOp *op, const struct nanomips_opcode *opcode) {
 			|| name_is (opcode, "wrpgpr")
 			|| name_is (opcode, "wait")) {
 		op->family = R_ANAL_OP_FAMILY_PRIV;
-	} else if (has_prefix (opcode, "sync")
-			|| name_is (opcode, "ehb")
-			|| name_is (opcode, "pause")) {
-		op->family = R_ANAL_OP_FAMILY_THREAD;
 	}
 }
 
@@ -639,7 +628,7 @@ static void classify_nonbranch(RAnalOp *op, const struct nanomips_opcode *opcode
 	}
 }
 
-static void classify(RAnalOp *op, const struct disassemble_info *info, const struct nanomips_opcode *opcode, const char *mnemonic) {
+static void classify(RAnalOp *op, const struct disassemble_info *info, const struct nanomips_opcode *opcode, const NanomipsDecoded *decoded) {
 	op->delay = 0;
 	if (!opcode || info->insn_type == dis_noninsn) {
 		op->type = R_ANAL_OP_TYPE_ILL;
@@ -656,7 +645,7 @@ static void classify(RAnalOp *op, const struct disassemble_info *info, const str
 		op->direction = R_ANAL_OP_DIR_WRITE;
 		return;
 	}
-	if (is_return (opcode, mnemonic)) {
+	if (is_return (opcode, decoded)) {
 		op->type = R_ANAL_OP_TYPE_RET;
 		op->direction = R_ANAL_OP_DIR_EXEC;
 		op->eob = true;
@@ -918,19 +907,10 @@ static void nanomips_set_stack_metadata(RAnalOp *op, const struct nanomips_opcod
 	if (dst->kind != NANOMIPS_OPERAND_REG || dst->reg_type != OP_REG_GP || dst->value != 29) {
 		return;
 	}
-	bool reads_sp = dst->access & R_PERM_R;
-	int i;
-	for (i = 1; i < decoded->count; i++) {
-		const NanomipsDecodedOperand *operand = &decoded->operands[i];
-		if (operand->kind == NANOMIPS_OPERAND_REG
-				&& operand->reg_type == OP_REG_GP
-				&& (operand->access & R_PERM_R)) {
-			reads_sp = operand->value == 29;
-		}
-	}
-	if (!reads_sp) {
+	if (!nanomips_reads_gpr (decoded, 29)) {
 		return;
 	}
+	int i;
 	for (i = 1; i < decoded->count; i++) {
 		if (decoded->operands[i].kind == NANOMIPS_OPERAND_IMM) {
 			op->stackop = R_ANAL_STACK_INC;
@@ -1215,11 +1195,13 @@ static bool nanomips_rotx_arguments(const struct nanomips_opcode *opcode, const 
 	const int source_count = nanomips_esil_sources (decoded, sources, R_ARRAY_SIZE (sources));
 	if (source_count < 3
 			|| sources[1]->kind != NANOMIPS_OPERAND_IMM
-			|| sources[2]->kind != NANOMIPS_OPERAND_IMM) {
+			|| sources[2]->kind != NANOMIPS_OPERAND_IMM
+			|| sources[1]->value < 0 || sources[1]->value > 31
+			|| sources[2]->value < 0 || sources[2]->value > 31) {
 		return false;
 	}
-	*shift = sources[1]->value;
-	*shiftx = sources[2]->value;
+	*shift = (int)sources[1]->value;
+	*shiftx = (int)sources[2]->value;
 	*stripe = source_count > 3 && sources[3]->kind == NANOMIPS_OPERAND_IMM
 		&& sources[3]->value;
 	return true;
@@ -1686,8 +1668,10 @@ static bool nanomips_esil_multiple_memory(RAnalOp *op, const struct nanomips_opc
 	return true;
 }
 
-static bool nanomips_cp0_operands(const NanomipsDecoded *decoded, const char **gpr, unsigned int *regno, unsigned int *sel) {
-	const NanomipsDecodedOperand *cp0 = NULL;
+static bool nanomips_control_register_operands(const NanomipsDecoded *decoded, bool hardware, const char **gpr, unsigned int *regno, unsigned int *sel) {
+	const enum nanomips_reg_operand_type fixed_type = hardware? OP_REG_HW: OP_REG_CP0;
+	const enum nanomips_reg_operand_type selected_type = hardware? OP_REG_HWRSEL: OP_REG_CP0SEL;
+	const NanomipsDecodedOperand *control = NULL;
 	const NanomipsDecodedOperand *select = NULL;
 	int i;
 	*gpr = NULL;
@@ -1696,22 +1680,22 @@ static bool nanomips_cp0_operands(const NanomipsDecoded *decoded, const char **g
 		if (operand->kind == NANOMIPS_OPERAND_REG && operand->reg_type == OP_REG_GP) {
 			*gpr = nanomips_gpr_name (operand->value);
 		} else if (operand->kind == NANOMIPS_OPERAND_REG) {
-			cp0 = operand;
-		} else if (cp0 && operand->kind == NANOMIPS_OPERAND_IMM) {
+			control = operand;
+		} else if (control && operand->kind == NANOMIPS_OPERAND_IMM) {
 			select = operand;
 			break;
 		}
 	}
-	if (!*gpr || !cp0) {
+	if (!*gpr || !control) {
 		return false;
 	}
-	if (cp0->reg_type == OP_REG_CP0) {
-		*regno = (unsigned int)cp0->value >> NANOMIPSOP_SH_CP0SEL;
-		*sel = (unsigned int)cp0->value & NANOMIPSOP_MASK_CP0SEL;
+	if (control->reg_type == fixed_type) {
+		*regno = (unsigned int)control->value >> NANOMIPSOP_SH_CP0SEL;
+		*sel = (unsigned int)control->value & NANOMIPSOP_MASK_CP0SEL;
 		return true;
 	}
-	if ((cp0->reg_type == OP_REG_CP0SEL || cp0->reg_type == OP_REG_COPRO) && select) {
-		*regno = (unsigned int)cp0->value;
+	if ((control->reg_type == selected_type || control->reg_type == OP_REG_COPRO) && select) {
+		*regno = (unsigned int)control->value;
 		*sel = (unsigned int)select->value;
 		return *regno < 32 && *sel < 32;
 	}
@@ -1722,7 +1706,7 @@ static bool nanomips_esil_cp0_transfer(RAnalOp *op, const struct nanomips_opcode
 	const char *gpr;
 	unsigned int regno;
 	unsigned int sel;
-	if (!nanomips_cp0_operands (decoded, &gpr, &regno, &sel)) {
+	if (!nanomips_control_register_operands (decoded, false, &gpr, &regno, &sel)) {
 		return false;
 	}
 	if (name_is (opcode, "mfc0")) {
@@ -1737,44 +1721,23 @@ static bool nanomips_esil_cp0_transfer(RAnalOp *op, const struct nanomips_opcode
 	return true;
 }
 
-static bool nanomips_esil_interrupt_control(RAnalOp *op, const struct nanomips_opcode *opcode, const NanomipsDecoded *decoded) {
-	const char *dst = NULL;
-	int i;
-	for (i = 0; i < decoded->count; i++) {
-		const NanomipsDecodedOperand *operand = &decoded->operands[i];
-		if (operand->kind == NANOMIPS_OPERAND_REG
-				&& operand->reg_type == OP_REG_GP
-				&& (operand->access & R_PERM_W)) {
-			dst = nanomips_gpr_name (operand->value);
-			break;
-		}
-	}
+static bool nanomips_esil_control_bit(RAnalOp *op, const NanomipsDecoded *decoded, const char *control, bool set) {
+	const int dst_index = nanomips_esil_destination (decoded);
+	const char *dst = dst_index < 0? NULL: nanomips_esil_reg (&decoded->operands[dst_index]);
 	if (dst && strcmp (dst, "zero")) {
-		r_strbuf_appendf (&op->esil, "cp0_12_0,%s,=,", dst);
+		r_strbuf_appendf (&op->esil, "%s,%s,=,", control, dst);
 	}
-	r_strbuf_appendf (&op->esil, "cp0_12_0,%s,cp0_12_0,=",
-		name_is (opcode, "di")? "0xfffffffe,&": "1,|");
+	r_strbuf_appendf (&op->esil, "%s,%s,%s,=", control,
+		set? "1,|": "0xfffffffe,&", control);
 	return true;
 }
 
+static bool nanomips_esil_interrupt_control(RAnalOp *op, const struct nanomips_opcode *opcode, const NanomipsDecoded *decoded) {
+	return nanomips_esil_control_bit (op, decoded, "cp0_12_0", name_is (opcode, "ei"));
+}
+
 static bool nanomips_esil_vp_control(RAnalOp *op, const struct nanomips_opcode *opcode, const NanomipsDecoded *decoded) {
-	const char *dst = NULL;
-	int i;
-	for (i = 0; i < decoded->count; i++) {
-		const NanomipsDecodedOperand *operand = &decoded->operands[i];
-		if (operand->kind == NANOMIPS_OPERAND_REG
-				&& operand->reg_type == OP_REG_GP
-				&& (operand->access & R_PERM_W)) {
-			dst = nanomips_gpr_name (operand->value);
-			break;
-		}
-	}
-	if (dst && strcmp (dst, "zero")) {
-		r_strbuf_appendf (&op->esil, "cp0_0_4,%s,=,", dst);
-	}
-	r_strbuf_appendf (&op->esil, "cp0_0_4,%s,cp0_0_4,=",
-		name_is (opcode, "dvp")? "1,|": "0xfffffffe,&");
-	return true;
+	return nanomips_esil_control_bit (op, decoded, "cp0_0_4", name_is (opcode, "dvp"));
 }
 
 static bool nanomips_esil_crc32(RAnalOp *op, const struct nanomips_opcode *opcode, const NanomipsDecoded *decoded) {
@@ -1829,43 +1792,11 @@ static bool nanomips_esil_shadow_register(RAnalOp *op, const struct nanomips_opc
 	return true;
 }
 
-static bool nanomips_hwr_operands(const NanomipsDecoded *decoded, const char **gpr, unsigned int *regno, unsigned int *sel) {
-	const NanomipsDecodedOperand *hwr = NULL;
-	const NanomipsDecodedOperand *select = NULL;
-	int i;
-	*gpr = NULL;
-	for (i = 0; i < decoded->count; i++) {
-		const NanomipsDecodedOperand *operand = &decoded->operands[i];
-		if (operand->kind == NANOMIPS_OPERAND_REG && operand->reg_type == OP_REG_GP) {
-			*gpr = nanomips_gpr_name (operand->value);
-		} else if (operand->kind == NANOMIPS_OPERAND_REG) {
-			hwr = operand;
-		} else if (hwr && operand->kind == NANOMIPS_OPERAND_IMM) {
-			select = operand;
-			break;
-		}
-	}
-	if (!*gpr || !hwr) {
-		return false;
-	}
-	if (hwr->reg_type == OP_REG_HW) {
-		*regno = (unsigned int)hwr->value >> NANOMIPSOP_SH_HWRSEL;
-		*sel = (unsigned int)hwr->value & NANOMIPSOP_MASK_HWRSEL;
-		return true;
-	}
-	if ((hwr->reg_type == OP_REG_HWRSEL || hwr->reg_type == OP_REG_COPRO) && select) {
-		*regno = (unsigned int)hwr->value;
-		*sel = (unsigned int)select->value;
-		return *regno < 32 && *sel < 32;
-	}
-	return false;
-}
-
 static bool nanomips_esil_hardware_register(RAnalOp *op, const NanomipsDecoded *decoded) {
 	const char *gpr;
 	unsigned int regno;
 	unsigned int sel;
-	if (!nanomips_hwr_operands (decoded, &gpr, &regno, &sel)) {
+	if (!nanomips_control_register_operands (decoded, true, &gpr, &regno, &sel)) {
 		return false;
 	}
 	if (!strcmp (gpr, "zero")) {
@@ -2052,10 +1983,10 @@ static bool nanomips_esil_not(RAnalOp *op, const NanomipsDecoded *decoded) {
 }
 
 static bool nanomips_esil_nor(RAnalOp *op, const NanomipsDecoded *decoded) {
-	if (!nanomips_esil_binary (op, decoded, "|")) {
+	const int dst_index = nanomips_esil_destination (decoded);
+	if (dst_index < 0 || !nanomips_esil_binary (op, decoded, "|")) {
 		return false;
 	}
-	const int dst_index = nanomips_esil_destination (decoded);
 	const char *dst = nanomips_esil_reg (&decoded->operands[dst_index]);
 	if (strcmp (dst, "zero")) {
 		r_strbuf_appendf (&op->esil, ",0xffffffff,%s,^=", dst);
@@ -2304,9 +2235,8 @@ static bool nanomips_esil_save_restore(RAnalOp *op, const struct nanomips_opcode
 
 static void nanomips_fill_esil(RAnalOp *op, const struct nanomips_opcode *opcode, const NanomipsDecoded *decoded) {
 	r_strbuf_set (&op->esil, "");
-	if (name_is (opcode, "nop")) {
-		r_strbuf_set (&op->esil, ",");
-	} else if (has_prefix (opcode, "sync")
+	if (name_is (opcode, "nop")
+			|| has_prefix (opcode, "sync")
 			|| has_prefix (opcode, "cache")
 			|| has_prefix (opcode, "pref")
 			|| name_is (opcode, "ehb")
@@ -2504,7 +2434,7 @@ static void nanomips_fill_opex(RAnalOp *op, const NanomipsDecoded *decoded) {
 			if (operand->reg_type == OP_REG_GP) {
 				pj_ks (pj, "value", nanomips_gpr_name (operand->value));
 			} else {
-				pj_ki (pj, "value", operand->value);
+				pj_ki (pj, "value", (int)operand->value);
 			}
 			break;
 		case NANOMIPS_OPERAND_IMM:
@@ -2527,7 +2457,7 @@ static void nanomips_fill_opex(RAnalOp *op, const NanomipsDecoded *decoded) {
 					if (name) {
 						pj_s (pj, name);
 					} else {
-						pj_i (pj, regno);
+						pj_i (pj, (int)regno);
 					}
 				}
 			}
@@ -2576,13 +2506,14 @@ static bool decode(RArchSession *as, RAnalOp *op, RArchDecodeMask mask) {
 	op->size = print_insn_nanomips (op->addr, &disasm_obj);
 	disasm_obj.target = (ut32)disasm_obj.target;
 	const struct nanomips_opcode *opcode = disasm_obj.private_data;
-	const char *mnemonic = r_strbuf_get (sb);
-	classify (op, &disasm_obj, opcode, mnemonic);
+	NanomipsDecoded decoded = {0};
 	if (opcode && op->size > 0) {
-		NanomipsDecoded decoded = {0};
 		const bfd_uint64_t insn = nanomips_read_insn (bytes, op->size,
 			R_ARCH_CONFIG_IS_BIG_ENDIAN (as->config));
 		nanomips_decode_operands (opcode, insn, op->addr, op->size, &decoded);
+	}
+	classify (op, &disasm_obj, opcode, &decoded);
+	if (opcode && op->size > 0) {
 		nanomips_set_stack_metadata (op, opcode, &decoded);
 		nanomips_set_memory_metadata (as, op, opcode, &decoded);
 		nanomips_set_reference_metadata (op, opcode, &decoded);
@@ -2613,8 +2544,9 @@ static int info(RArchSession *as, ut32 query) {
 		return 2;
 	case R_ARCH_INFO_MAXOP_SIZE:
 		return 6;
+	default:
+		return 0;
 	}
-	return 0;
 }
 
 static char *regs(RArchSession *as) {
