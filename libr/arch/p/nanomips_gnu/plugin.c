@@ -552,7 +552,8 @@ static void classify_nonbranch(RAnalOp *op, const struct nanomips_opcode *opcode
 			|| has_prefix (opcode, "shra")) {
 		op->type = R_ANAL_OP_TYPE_SAR;
 	} else if (has_prefix (opcode, "srl")
-			|| has_prefix (opcode, "shrl")) {
+			|| has_prefix (opcode, "shrl")
+			|| name_is (opcode, "extw")) {
 		op->type = R_ANAL_OP_TYPE_SHR;
 	} else if (has_prefix (opcode, "rol")
 			|| has_prefix (opcode, "rotl")) {
@@ -1224,6 +1225,28 @@ static bool nanomips_esil_rotx(RAnalOp *op, const struct nanomips_opcode *opcode
 		}
 	}
 	r_strbuf_appendf (&op->esil, ",%s,=", dst);
+	return true;
+}
+
+static bool nanomips_esil_extw(RAnalOp *op, const NanomipsDecoded *decoded) {
+	const int dst_index = nanomips_esil_destination (decoded);
+	const NanomipsDecodedOperand *sources[3];
+	const int source_count = nanomips_esil_sources (decoded, sources, R_ARRAY_SIZE (sources));
+	if (dst_index < 0 || source_count < 3
+			|| sources[2]->kind != NANOMIPS_OPERAND_IMM) {
+		return false;
+	}
+	const char *dst = nanomips_esil_reg (&decoded->operands[dst_index]);
+	if (!strcmp (dst, "zero")) {
+		r_strbuf_set (&op->esil, ",");
+		return true;
+	}
+	nanomips_esil_append_value (&op->esil, sources[2]);
+	r_strbuf_append (&op->esil, ",32,");
+	nanomips_esil_append_value (&op->esil, sources[1]);
+	r_strbuf_append (&op->esil, ",0xffffffff,&,<<,");
+	nanomips_esil_append_value (&op->esil, sources[0]);
+	r_strbuf_appendf (&op->esil, ",0xffffffff,&,|,>>,0xffffffff,&,%s,=", dst);
 	return true;
 }
 
@@ -2102,6 +2125,8 @@ static void nanomips_fill_esil(RAnalOp *op, const struct nanomips_opcode *opcode
 			|| name_is (opcode, "byterevw")
 			|| name_is (opcode, "wsbh")) {
 		nanomips_esil_rotx (op, opcode, decoded);
+	} else if (name_is (opcode, "extw")) {
+		nanomips_esil_extw (op, decoded);
 	} else if (name_is (opcode, "lsa")) {
 		nanomips_esil_lsa (op, decoded);
 	} else if (name_is (opcode, "ext")) {

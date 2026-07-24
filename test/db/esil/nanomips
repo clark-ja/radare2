@@ -604,3 +604,27 @@ EXPECT=<<EOF
 0x80c4a2e6
 EOF
 RUN
+
+NAME=nanoMIPS ESIL concatenated-word extraction semantics
+FILE=malloc://64
+ARGS=-w -a nanomips -b 32
+CMDS=<<EOF
+wx c5201f20c5201f22c5201f24
+s 0
+aei
+ar > /dev/null
+ar a1=0x89abcdef
+ar a2=0x01234567
+aes
+ar a0
+aes
+ar a0
+aes
+ar a0
+EOF
+EXPECT=<<EOF
+0x89abcdef
+0x6789abcd
+0x456789ab
+EOF
+RUN
