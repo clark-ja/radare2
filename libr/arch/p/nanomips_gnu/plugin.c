@@ -2178,7 +2178,8 @@ static void nanomips_fill_esil(RAnalOp *op, const struct nanomips_opcode *opcode
 		nanomips_esil_conditional_trap (op, decoded, true);
 	} else if (name_is (opcode, "tne")) {
 		nanomips_esil_conditional_trap (op, decoded, false);
-	} else if (name_is (opcode, "break") || name_is (opcode, "sdbbp")) {
+	} else if (name_is (opcode, "break") || name_is (opcode, "sdbbp")
+			|| name_is (opcode, "sigrie") || name_is (opcode, "syscall")) {
 		nanomips_esil_trap (op, decoded);
 	}
 }

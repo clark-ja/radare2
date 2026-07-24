@@ -677,3 +677,16 @@ EXPECT=<<EOF
 0x4 a2,a1,==,$z,!,?{,0,0,TRAP,}
 EOF
 RUN
+
+NAME=nanoMIPS ESIL syscall and reserved-instruction exceptions
+FILE=malloc://64
+ARGS=-w -a nanomips -b 32
+CMDS=<<EOF
+wx 081000000800
+aoe 2
+EOF
+EXPECT=<<EOF
+0x0 0,0,TRAP
+0x2 8,8,TRAP
+EOF
+RUN
