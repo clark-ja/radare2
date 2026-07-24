@@ -44,6 +44,24 @@ EXPECT=<<EOF
 EOF
 RUN
 
+NAME=nanoMIPS ESIL system hints have no architectural state effect
+FILE=malloc://64
+ARGS=-w -a nanomips -b 32
+CMDS=<<EOF
+wx 008006c0008003c0008005c0e087003000a400390084003000207fc3
+aoe 7
+EOF
+EXPECT=<<EOF
+0x0 ,
+0x4 ,
+0x8 ,
+0xc ,
+0x10 ,
+0x14 ,
+0x18 ,
+EOF
+RUN
+
 NAME=nanoMIPS ESIL save and restore register frame semantics
 FILE=malloc://1024
 ARGS=-w -a nanomips -b 32

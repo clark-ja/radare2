@@ -2028,6 +2028,13 @@ static void nanomips_fill_esil(RAnalOp *op, const struct nanomips_opcode *opcode
 	r_strbuf_set (&op->esil, "");
 	if (name_is (opcode, "nop")) {
 		r_strbuf_set (&op->esil, ",");
+	} else if (has_prefix (opcode, "sync")
+			|| has_prefix (opcode, "cache")
+			|| has_prefix (opcode, "pref")
+			|| name_is (opcode, "ehb")
+			|| name_is (opcode, "pause")
+			|| name_is (opcode, "wait")) {
+		r_strbuf_set (&op->esil, ",");
 	} else if (name_is (opcode, "save") || name_is (opcode, "restore")
 			|| name_is (opcode, "restore.jrc")) {
 		nanomips_esil_save_restore (op, opcode, decoded);
