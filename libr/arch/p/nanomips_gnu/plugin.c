@@ -2018,6 +2018,9 @@ static bool nanomips_esil_save_restore(RAnalOp *op, const struct nanomips_opcode
 			r_strbuf_append (&op->esil, ",ra,pc,:=");
 		}
 	}
+	if (save) {
+		r_strbuf_append (&op->esil, ",0,llbit,=");
+	}
 	return true;
 }
 
