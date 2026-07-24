@@ -1259,13 +1259,13 @@ static bool nanomips_esil_atomic_memory(RAnalOp *op, const struct nanomips_opcod
 		} else {
 			r_strbuf_append (&op->esil, ",DROP");
 		}
-		r_strbuf_append (&op->esil, ",1,llbit,=");
+		r_strbuf_append (&op->esil, ",1,llbit,=,4,llsize,=");
 		return true;
 	}
 	if (!nanomips_esil_effective_address (&op->esil, opcode, decoded, base_index)) {
 		return false;
 	}
-	r_strbuf_append (&op->esil, ",lladdr,==,$z,llbit,&,?{,");
+	r_strbuf_append (&op->esil, ",lladdr,==,$z,llbit,&,4,llsize,==,$z,&,?{,");
 	r_strbuf_appendf (&op->esil, "%s,", value_reg);
 	if (!nanomips_esil_effective_address (&op->esil, opcode, decoded, base_index)) {
 		return false;
@@ -1277,6 +1277,58 @@ static bool nanomips_esil_atomic_memory(RAnalOp *op, const struct nanomips_opcod
 	r_strbuf_append (&op->esil, ",}{,");
 	if (strcmp (value_reg, "zero")) {
 		r_strbuf_appendf (&op->esil, "0,%s,=", value_reg);
+	}
+	r_strbuf_append (&op->esil, ",},0,llbit,=");
+	return true;
+}
+
+static bool nanomips_esil_atomic_pair(RAnalOp *op, const struct nanomips_opcode *opcode, const NanomipsDecoded *decoded) {
+	const bool load = name_is (opcode, "llwp") || name_is (opcode, "llwpe");
+	const int base_index = nanomips_memory_base (decoded);
+	if (base_index < 0 || decoded->count < 3) {
+		return false;
+	}
+	const char *first = nanomips_esil_reg (&decoded->operands[0]);
+	const char *second = nanomips_esil_reg (&decoded->operands[1]);
+	if (!first || !second || !strcmp (first, second)) {
+		return false;
+	}
+	if (load) {
+		if (!nanomips_esil_effective_address (&op->esil, opcode, decoded, base_index)) {
+			return false;
+		}
+		r_strbuf_append (&op->esil, ",DUP,lladdr,=");
+		if (strcmp (first, "zero")) {
+			r_strbuf_appendf (&op->esil, ",DUP,[4],%s,=", first);
+		}
+		r_strbuf_append (&op->esil, ",4,+");
+		if (strcmp (second, "zero")) {
+			r_strbuf_appendf (&op->esil, ",[4],%s,=", second);
+		} else {
+			r_strbuf_append (&op->esil, ",DROP");
+		}
+		r_strbuf_append (&op->esil, ",1,llbit,=,8,llsize,=");
+		return true;
+	}
+	if (!nanomips_esil_effective_address (&op->esil, opcode, decoded, base_index)) {
+		return false;
+	}
+	r_strbuf_append (&op->esil, ",lladdr,==,$z,llbit,&,8,llsize,==,$z,&,?{,");
+	r_strbuf_appendf (&op->esil, "%s,", first);
+	if (!nanomips_esil_effective_address (&op->esil, opcode, decoded, base_index)) {
+		return false;
+	}
+	r_strbuf_appendf (&op->esil, ",=[4],%s,", second);
+	if (!nanomips_esil_effective_address (&op->esil, opcode, decoded, base_index)) {
+		return false;
+	}
+	r_strbuf_append (&op->esil, ",4,+,=[4]");
+	if (strcmp (first, "zero")) {
+		r_strbuf_appendf (&op->esil, ",1,%s,=", first);
+	}
+	r_strbuf_append (&op->esil, ",}{,");
+	if (strcmp (first, "zero")) {
+		r_strbuf_appendf (&op->esil, "0,%s,=", first);
 	}
 	r_strbuf_append (&op->esil, ",},0,llbit,=");
 	return true;
@@ -1703,6 +1755,9 @@ static void nanomips_fill_esil(RAnalOp *op, const struct nanomips_opcode *opcode
 	} else if (name_is (opcode, "ll") || name_is (opcode, "lle")
 			|| name_is (opcode, "sc") || name_is (opcode, "sce")) {
 		nanomips_esil_atomic_memory (op, opcode, decoded);
+	} else if (name_is (opcode, "llwp") || name_is (opcode, "llwpe")
+			|| name_is (opcode, "scwp") || name_is (opcode, "scwpe")) {
+		nanomips_esil_atomic_pair (op, opcode, decoded);
 	} else if ((op->type == R_ANAL_OP_TYPE_LOAD || op->type == R_ANAL_OP_TYPE_STORE)
 			&& nanomips_esil_scalar_memory (opcode)) {
 		nanomips_esil_memory (op, opcode, decoded);
@@ -2007,7 +2062,8 @@ static char *regs(RArchSession *as) {
 		"gpr	hi	.32	132	0\n"
 		"gpr	lo	.32	136	0\n"
 		"gpr	lladdr	.32	140	0\n"
-		"gpr	llbit	.32	144	0\n";
+		"gpr	llbit	.32	144	0\n"
+		"gpr	llsize	.32	148	0\n";
 	return strdup (profile);
 }
 
