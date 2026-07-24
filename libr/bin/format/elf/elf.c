@@ -57,6 +57,13 @@
 #define EF_MIPS_ARCH_ASE_MDMX  0x08000000 /* Has MDMX multimedia extensions */
 #define EF_MIPS_ARCH_ASE       0x0f000000 /* Mask for EF_MIPS_ARCH_ASE_xxx flags */
 
+#define EF_NANOMIPS_ARCH       0xf0000000
+#define E_NANOMIPS_ARCH_32R6   0x00000000
+#define E_NANOMIPS_ARCH_64R6   0x10000000
+#define EF_NANOMIPS_ABI        0x0000f000
+#define E_NANOMIPS_ABI_P32     0x00001000
+#define E_NANOMIPS_ABI_P64     0x00002000
+
 static bool reloc_fill_local_address(ELFOBJ *eo);
 static bool compute_has_nx(ELFOBJ *eo);
 static inline bool is_elfclass64(Elf_(Ehdr) * h) {
@@ -2745,6 +2752,9 @@ char* Elf_(get_arch)(ELFOBJ *eo) {
 	case EM_MIPS_X:
 		arch = "mips";
 		break;
+	case EM_NANOMIPS:
+		arch = "nanomips";
+		break;
 	case EM_MCST_ELBRUS:
 		arch = "elbrus";
 		break;
@@ -2890,6 +2900,14 @@ char* Elf_(get_abi)(ELFOBJ *eo) {
 			}
 		}
 		break;
+	case EM_NANOMIPS:
+		switch (eflags & EF_NANOMIPS_ABI) {
+		case E_NANOMIPS_ABI_P32:
+			return strdup ("p32");
+		case E_NANOMIPS_ABI_P64:
+			return strdup ("p64");
+		}
+		break;
 	case EM_V800:
 	case EM_V850:
 		break;
@@ -2997,6 +3015,16 @@ char* Elf_(get_cpu)(ELFOBJ *eo) {
 			}
 		}
 		break;
+	case EM_NANOMIPS:
+		switch (eo->ehdr.e_flags & EF_NANOMIPS_ARCH) {
+		case E_NANOMIPS_ARCH_32R6:
+			cpu = strdup ("nanomips32r6");
+			break;
+		case E_NANOMIPS_ARCH_64R6:
+			cpu = strdup ("nanomips64r6");
+			break;
+		}
+		break;
 	case EM_V800:
 	case EM_V850:
 	{
@@ -3057,6 +3085,7 @@ char* Elf_(get_machine_name)(ELFOBJ *eo) {
 	case EM_H8_500:        return strdup ("Hitachi H8/500");
 	case EM_IA_64:         return strdup ("Intel Merced");
 	case EM_MIPS_X:        return strdup ("Stanford MIPS-X");
+	case EM_NANOMIPS:      return strdup ("MIPS Tech nanoMIPS");
 	case EM_COLDFIRE:      return strdup ("Motorola Coldfire");
 	case EM_68HC12:        return strdup ("Motorola M68HC12");
 	case EM_MMA:           return strdup ("Fujitsu MMA Multimedia Accelerator");
@@ -4683,6 +4712,8 @@ static char *setphname(ut16 mach, Elf_(Word) ptyp) {
 		} else if (ptyp == PT_MIPS_REGINFO) {
 			s = "REGINFO";
 		}
+	} else if (mach == EM_NANOMIPS && ptyp == PT_NANOMIPS_ABIFLAGS) {
+		s = "ABIFLAGS";
 	}
 	return strdup (s);
 }
@@ -6574,6 +6605,7 @@ static void sdb_init_dtypes(ELFOBJ *eo) {
 			"EM_RISCV=243,"
 			"EM_LANAI=244,"
 			"EM_BPF=247,"
+			"EM_NANOMIPS=249,"
 			"EM_SBPF=263,"
 			"EM_CSKY=252,"
 			"EM_KVX=256,"

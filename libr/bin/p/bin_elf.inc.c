@@ -689,6 +689,60 @@ static RBinReloc *reloc_convert(ELFOBJ* eo, RBinElfReloc *rel, ut64 got_addr) {
 		// 3 and 5 :: switch (rel->type)
 		ADD (32, 0);
 		break;
+	case EM_NANOMIPS:
+		switch (rel->type) {
+		case R_NANOMIPS_NONE:
+			break;
+		case R_NANOMIPS_64:
+			ADD (64, 0);
+			break;
+		case R_NANOMIPS_UNSIGNED_8:
+		case R_NANOMIPS_SIGNED_8:
+			ADD (8, 0);
+			break;
+		case R_NANOMIPS_UNSIGNED_16:
+		case R_NANOMIPS_SIGNED_16:
+			ADD (16, 0);
+			break;
+		case R_NANOMIPS_RELATIVE:
+			if (eo->ehdr.e_ident[EI_CLASS] == ELFCLASS64) {
+				ADD (64, B);
+			}
+			ADD (32, B);
+			break;
+		case R_NANOMIPS_GLOBAL:
+			if (eo->ehdr.e_ident[EI_CLASS] == ELFCLASS64) {
+				SET (64);
+			}
+			SET (32);
+			break;
+		case R_NANOMIPS_JUMP_SLOT:
+			SET (32);
+			break;
+		case R_NANOMIPS_IRELATIVE:
+			r->is_ifunc = true;
+			if (eo->ehdr.e_ident[EI_CLASS] == ELFCLASS64) {
+				SET (64);
+			}
+			SET (32);
+			break;
+		case R_NANOMIPS_PC32:
+			ADD (32, -(st64)P);
+			break;
+		case R_NANOMIPS_32:
+			ADD (32, 0);
+			break;
+		case R_NANOMIPS_COPY:
+			if (eo->ehdr.e_ident[EI_CLASS] == ELFCLASS64) {
+				ADD (64, 0);
+			}
+			ADD (32, 0);
+			break;
+		default:
+			ADD (32, 0);
+			break;
+		}
+		break;
 	case EM_MIPS:
 		ADD (32, 0);
 		break;
