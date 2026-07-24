@@ -359,6 +359,7 @@ typedef struct {
 #define EM_RISCV	243	/* RISC-V */
 
 #define EM_BPF		247	/* Linux BPF -- in-kernel virtual machine */
+#define EM_NANOMIPS	249	/* MIPS Tech nanoMIPS architecture */
 #define EM_CSKY		252     /* C-SKY */
 #define EM_LOONGARCH    258 /* Loongarch */
 #define EM_SBPF		263	/* Solana BPF */
@@ -1887,6 +1888,25 @@ typedef struct
 #define R_MIPS_JUMP_SLOT        127
 /* Keep this the last entry.  */
 #define R_MIPS_NUM		128
+
+/* nanoMIPS relocs.  */
+
+#define R_NANOMIPS_NONE		0
+#define R_NANOMIPS_32		1
+#define R_NANOMIPS_64		2
+#define R_NANOMIPS_UNSIGNED_8	5
+#define R_NANOMIPS_SIGNED_8	6
+#define R_NANOMIPS_UNSIGNED_16	7
+#define R_NANOMIPS_SIGNED_16	8
+#define R_NANOMIPS_RELATIVE	9
+#define R_NANOMIPS_GLOBAL	10
+#define R_NANOMIPS_JUMP_SLOT	11
+#define R_NANOMIPS_IRELATIVE	12
+#define R_NANOMIPS_COPY		44
+#define R_NANOMIPS_PC32		248
+
+/* Legal values for p_type field of nanoMIPS Elf32_Phdr.  */
+#define PT_NANOMIPS_ABIFLAGS	0x70000000
 
 /* Legal values for p_type field of Elf32_Phdr.  */
 
