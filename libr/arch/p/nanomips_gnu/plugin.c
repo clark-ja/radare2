@@ -479,6 +479,41 @@ static bool is_store(const struct nanomips_opcode *opcode) {
 		|| name_is (opcode, "usw");
 }
 
+static void classify_family(RAnalOp *op, const struct nanomips_opcode *opcode) {
+	if (opcode->pinfo & (INSN_FP_S | INSN_FP_D)) {
+		op->family = R_ANAL_OP_FAMILY_FPU;
+	} else if (opcode->ase & (ASE_MSA | ASE_MSA64)) {
+		op->family = R_ANAL_OP_FAMILY_VEC;
+	} else if (opcode->ase & (ASE_DSP | ASE_DSP64)) {
+		op->family = R_ANAL_OP_FAMILY_SIMD;
+	} else if (opcode->ase & (ASE_CRC | ASE_CRC64)) {
+		op->family = R_ANAL_OP_FAMILY_CRYPTO;
+	} else if (opcode->ase & (ASE_VIRT | ASE_VIRT64 | ASE_GINV_VIRT)
+			|| name_is (opcode, "dvp")
+			|| name_is (opcode, "evp")) {
+		op->family = R_ANAL_OP_FAMILY_VIRT;
+	} else if (opcode->ase & ASE_MT) {
+		op->family = R_ANAL_OP_FAMILY_THREAD;
+	} else if (opcode->ase & (ASE_TLB | ASE_GINV)
+			|| has_prefix (opcode, "cache")
+			|| name_is (opcode, "di")
+			|| name_is (opcode, "ei")
+			|| name_is (opcode, "eret")
+			|| name_is (opcode, "eretnc")
+			|| name_is (opcode, "deret")
+			|| name_is (opcode, "mfc0")
+			|| name_is (opcode, "mtc0")
+			|| name_is (opcode, "rdpgpr")
+			|| name_is (opcode, "wrpgpr")
+			|| name_is (opcode, "wait")) {
+		op->family = R_ANAL_OP_FAMILY_PRIV;
+	} else if (has_prefix (opcode, "sync")
+			|| name_is (opcode, "ehb")
+			|| name_is (opcode, "pause")) {
+		op->family = R_ANAL_OP_FAMILY_THREAD;
+	}
+}
+
 static void classify_nonbranch(RAnalOp *op, const struct nanomips_opcode *opcode) {
 	if (name_is (opcode, "nop")) {
 		op->type = R_ANAL_OP_TYPE_NOP;
@@ -606,6 +641,7 @@ static void classify(RAnalOp *op, const struct disassemble_info *info, const str
 		op->type = R_ANAL_OP_TYPE_ILL;
 		return;
 	}
+	classify_family (op, opcode);
 	if ((opcode->pinfo & INSN_LOAD_MEMORY) || is_load (opcode)) {
 		op->type = R_ANAL_OP_TYPE_LOAD;
 		op->direction = R_ANAL_OP_DIR_READ;

@@ -113,6 +113,39 @@ type: sync
 EOF
 RUN
 
+NAME=nanoMIPS extension and privileged instruction families
+FILE=-
+ARGS=-a nanomips -b 32
+CMDS=<<EOF
+wx 00200d000020e8030020300600207f030020300000207000002090030020b00a008006c0008003c0008005c0
+ao 11~opcode,family
+EOF
+EXPECT=<<EOF
+opcode: addq.ph zero,zero,zero
+family: simd
+opcode: crc32b zero,zero
+family: crpt
+opcode: mftgpr zero,zero
+family: thrd
+opcode: tlbp
+family: priv
+opcode: mfc0 zero,index
+family: priv
+opcode: mtc0 zero,index
+family: priv
+opcode: dvp
+family: virt
+opcode: dvpe
+family: thrd
+opcode: sync
+family: thrd
+opcode: ehb
+family: thrd
+opcode: pause
+family: thrd
+EOF
+RUN
+
 NAME=nanoMIPS Evergreen bitfield and scaled-add classification
 FILE=-
 ARGS=-a nanomips -b 32
