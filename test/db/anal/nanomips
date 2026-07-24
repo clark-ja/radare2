@@ -70,6 +70,54 @@ fail: 0x00000016
 EOF
 RUN
 
+NAME=nanoMIPS PC-relative reference metadata
+FILE=-
+ARGS=-a nanomips -b 32 -m 0x906f4592
+CMDS=<<EOF
+e io.cache=true
+wx 8360c0043595e0db
+om 3 0x25a44a58 1 0 r-- reference
+ao 2~address,opcode,type,ptr,refptr,direction
+af
+axffj
+EOF
+EXPECT=<<EOF
+address: 0x906f4592
+opcode: lapc a0,0x25a44a58
+ptr: 0x25a44a58
+type: lea
+direction: ref
+address: 0x906f4598
+opcode: jrc ra
+type: ret
+direction: exec
+[{"type":"DATA","at":2423211410,"ref":631523928,"name":""}]
+EOF
+RUN
+
+NAME=nanoMIPS ALUIPC and LWPC reference metadata
+FILE=-
+ARGS=-a nanomips -b 32 -m 0x9011e370
+CMDS=<<EOF
+e io.cache=true
+wx 54e2b3e2eb607cbc9895
+ao 2~address,opcode,type,ptr,refptr,direction
+EOF
+EXPECT=<<EOF
+address: 0x9011e370
+opcode: aluipc s2,0x9594e
+ptr: 0x25a6c000
+type: lea
+direction: ref
+address: 0x9011e374
+opcode: lwpc a3,0x25aa9ff6
+ptr: 0x25aa9ff6
+refptr: 4
+type: load
+direction: read
+EOF
+RUN
+
 NAME=nanoMIPS stack, memory, and structured operand metadata
 FILE=-
 ARGS=-a nanomips -b 32
@@ -303,6 +351,7 @@ address: 0x90f7b25c
 opcode: lapc a3,0x9195e650
 size: 6
 type: lea
+direction: ref
 address: 0x90f7b262
 opcode: movep a1,a2,zero,a0
 size: 2
