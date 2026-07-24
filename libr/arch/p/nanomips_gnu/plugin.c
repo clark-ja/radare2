@@ -558,7 +558,16 @@ static void classify_nonbranch(RAnalOp *op, const struct nanomips_opcode *opcode
 			|| has_prefix (opcode, "rotl")) {
 		op->type = R_ANAL_OP_TYPE_ROL;
 	} else if (has_prefix (opcode, "ror")
-			|| has_prefix (opcode, "rotr")) {
+			|| has_prefix (opcode, "rotr")
+			|| name_is (opcode, "rotx")
+			|| name_is (opcode, "bitrev")
+			|| name_is (opcode, "bitrevb")
+			|| name_is (opcode, "bitrevh")
+			|| name_is (opcode, "bitrevw")
+			|| name_is (opcode, "bitswap")
+			|| name_is (opcode, "byterevh")
+			|| name_is (opcode, "byterevw")
+			|| name_is (opcode, "wsbh")) {
 		op->type = R_ANAL_OP_TYPE_ROR;
 	}
 }
@@ -1092,6 +1101,129 @@ static bool nanomips_esil_division(RAnalOp *op, const NanomipsDecoded *decoded, 
 		nanomips_esil_append_value (&op->esil, sources[0]);
 		r_strbuf_appendf (&op->esil, ",0xffffffff,&,%s,%s,=", remainder? "%": "/", dst);
 	}
+	return true;
+}
+
+static bool nanomips_rotx_arguments(const struct nanomips_opcode *opcode, const NanomipsDecoded *decoded, int *shift, int *shiftx, bool *stripe) {
+	if (name_is (opcode, "bitrev") || name_is (opcode, "bitrevb")
+			|| name_is (opcode, "bitswap")) {
+		*shift = 7;
+		*shiftx = 8;
+		*stripe = true;
+		return true;
+	}
+	if (name_is (opcode, "bitrevh")) {
+		*shift = 15;
+		*shiftx = 16;
+		*stripe = false;
+		return true;
+	}
+	if (name_is (opcode, "bitrevw")) {
+		*shift = 31;
+		*shiftx = 0;
+		*stripe = false;
+		return true;
+	}
+	if (name_is (opcode, "byterevh") || name_is (opcode, "wsbh")) {
+		*shift = 8;
+		*shiftx = 24;
+		*stripe = false;
+		return true;
+	}
+	if (name_is (opcode, "byterevw")) {
+		*shift = 24;
+		*shiftx = 8;
+		*stripe = false;
+		return true;
+	}
+	if (!name_is (opcode, "rotx")) {
+		return false;
+	}
+	const NanomipsDecodedOperand *sources[4];
+	const int source_count = nanomips_esil_sources (decoded, sources, R_ARRAY_SIZE (sources));
+	if (source_count < 3
+			|| sources[1]->kind != NANOMIPS_OPERAND_IMM
+			|| sources[2]->kind != NANOMIPS_OPERAND_IMM) {
+		return false;
+	}
+	*shift = sources[1]->value;
+	*shiftx = sources[2]->value;
+	*stripe = source_count > 3 && sources[3]->kind == NANOMIPS_OPERAND_IMM
+		&& sources[3]->value;
+	return true;
+}
+
+static bool nanomips_esil_rotx(RAnalOp *op, const struct nanomips_opcode *opcode, const NanomipsDecoded *decoded) {
+	const char *dst;
+	const NanomipsDecodedOperand *src;
+	int shift;
+	int shiftx;
+	bool stripe;
+	if (!nanomips_esil_unary_operands (decoded, &dst, &src)
+			|| !nanomips_rotx_arguments (opcode, decoded, &shift, &shiftx, &stripe)) {
+		return false;
+	}
+	if (!strcmp (dst, "zero")) {
+		r_strbuf_set (&op->esil, ",");
+		return true;
+	}
+	int map[64];
+	int next[64];
+	int i;
+	for (i = 0; i < 64; i++) {
+		map[i] = i & 31;
+	}
+	for (i = 0; i < 64; i++) {
+		next[i] = map[i];
+	}
+	for (i = 0; i < 47; i++) {
+		int select = (i & 8)? shift: shiftx;
+		if (stripe && !(i & 4)) {
+			select = ~select;
+		}
+		if (select & 16) {
+			next[i] = map[i + 16];
+		}
+	}
+	memcpy (map, next, sizeof (map));
+	for (i = 0; i < 39; i++) {
+		const int select = (i & 4)? shift: shiftx;
+		if (select & 8) {
+			next[i] = map[i + 8];
+		}
+	}
+	memcpy (map, next, sizeof (map));
+	for (i = 0; i < 35; i++) {
+		const int select = (i & 2)? shift: shiftx;
+		if (select & 4) {
+			next[i] = map[i + 4];
+		}
+	}
+	memcpy (map, next, sizeof (map));
+	for (i = 0; i < 33; i++) {
+		const int select = (i & 1)? shift: shiftx;
+		if (select & 2) {
+			next[i] = map[i + 2];
+		}
+	}
+	memcpy (map, next, sizeof (map));
+	if (shift & 1) {
+		for (i = 0; i < 32; i++) {
+			next[i] = map[i + 1];
+		}
+	}
+	for (i = 0; i < 32; i++) {
+		if (i) {
+			r_strbuf_appendf (&op->esil, ",%d,%d,", i, next[i]);
+			nanomips_esil_append_value (&op->esil, src);
+			r_strbuf_append (&op->esil, ",>>,1,&,<<,|");
+		} else {
+			r_strbuf_appendf (&op->esil, "%d,", next[i]);
+			nanomips_esil_append_value (&op->esil, src);
+			r_strbuf_append (&op->esil, ",>>,1,&");
+		}
+	}
+	r_strbuf_appendf (&op->esil, ",%s,=", dst);
 	return true;
 }
 
@@ -1960,6 +2092,16 @@ static void nanomips_fill_esil(RAnalOp *op, const struct nanomips_opcode *opcode
 	} else if (name_is (opcode, "ror") || name_is (opcode, "rorv")
 			|| name_is (opcode, "rotr") || name_is (opcode, "rotrv")) {
 		nanomips_esil_shift (op, decoded, "ROR");
+	} else if (name_is (opcode, "rotx")
+			|| name_is (opcode, "bitrev")
+			|| name_is (opcode, "bitrevb")
+			|| name_is (opcode, "bitrevh")
+			|| name_is (opcode, "bitrevw")
+			|| name_is (opcode, "bitswap")
+			|| name_is (opcode, "byterevh")
+			|| name_is (opcode, "byterevw")
+			|| name_is (opcode, "wsbh")) {
+		nanomips_esil_rotx (op, opcode, decoded);
 	} else if (name_is (opcode, "lsa")) {
 		nanomips_esil_lsa (op, decoded);
 	} else if (name_is (opcode, "ext")) {
