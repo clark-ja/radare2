@@ -28,6 +28,10 @@ static void memory_error_func(int status, bfd_vma memaddr, struct disassemble_in
 DECLARE_GENERIC_PRINT_ADDRESS_FUNC_NOGLOBALS()
 DECLARE_GENERIC_FPRINTF_FUNC_NOGLOBALS()
 
+static void nanomips_print_address_func(bfd_vma address, struct disassemble_info *info) {
+	generic_print_address_func ((ut32)address, info);
+}
+
 static bool name_is(const struct nanomips_opcode *opcode, const char *name) {
 	return opcode && !strcmp (opcode->name, name);
 }
@@ -272,7 +276,7 @@ static bool decode(RArchSession *as, RAnalOp *op, RArchDecodeMask mask) {
 	disasm_obj.read_memory_func = nanomips_buffer_read_memory;
 	disasm_obj.symbol_at_address_func = symbol_at_address;
 	disasm_obj.memory_error_func = memory_error_func;
-	disasm_obj.print_address_func = generic_print_address_func;
+	disasm_obj.print_address_func = nanomips_print_address_func;
 	disasm_obj.endian = R_ARCH_CONFIG_IS_BIG_ENDIAN (as->config)
 		? BFD_ENDIAN_BIG
 		: BFD_ENDIAN_LITTLE;
@@ -281,6 +285,7 @@ static bool decode(RArchSession *as, RAnalOp *op, RArchDecodeMask mask) {
 	disasm_obj.mach = bfd_mach_nanomipsisa32r6;
 
 	op->size = print_insn_nanomips (op->addr, &disasm_obj);
+	disasm_obj.target = (ut32)disasm_obj.target;
 	const struct nanomips_opcode *opcode = disasm_obj.private_data;
 	const char *mnemonic = r_strbuf_get (sb);
 	classify (op, &disasm_obj, opcode, mnemonic);
