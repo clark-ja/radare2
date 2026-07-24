@@ -680,6 +680,31 @@ static void nanomips_set_memory_metadata(RArchSession *as, RAnalOp *op, const st
 	}
 }
 
+static void nanomips_set_reference_metadata(RAnalOp *op, const struct nanomips_opcode *opcode, const NanomipsDecoded *decoded) {
+	if (op->type != R_ANAL_OP_TYPE_LEA) {
+		return;
+	}
+	op->direction = R_ANAL_OP_DIR_REF;
+	int i;
+	if (name_is (opcode, "aluipc")) {
+		const ut32 page = (ut32)op->addr & ~0xfffU;
+		for (i = 0; i < decoded->count; i++) {
+			const NanomipsDecodedOperand *operand = &decoded->operands[i];
+			if (operand->kind == NANOMIPS_OPERAND_IMM) {
+				op->ptr = page + ((ut32)operand->value << 12);
+				return;
+			}
+		}
+	}
+	for (i = 0; i < decoded->count; i++) {
+		const NanomipsDecodedOperand *operand = &decoded->operands[i];
+		if (operand->kind == NANOMIPS_OPERAND_ADDRESS) {
+			op->ptr = (ut32)operand->value;
+			return;
+		}
+	}
+}
+
 static void nanomips_fill_memory_values(RAnalOp *op, const struct nanomips_opcode *opcode, const NanomipsDecoded *decoded) {
 	const bool load = op->type == R_ANAL_OP_TYPE_LOAD;
 	const int width = nanomips_memory_width (opcode);
@@ -1715,6 +1740,7 @@ static bool decode(RArchSession *as, RAnalOp *op, RArchDecodeMask mask) {
 		nanomips_decode_operands (opcode, insn, op->addr, op->size, &decoded);
 		nanomips_set_stack_metadata (op, opcode, &decoded);
 		nanomips_set_memory_metadata (as, op, opcode, &decoded);
+		nanomips_set_reference_metadata (op, opcode, &decoded);
 		if (mask & R_ARCH_OP_MASK_ESIL) {
 			nanomips_fill_esil (op, opcode, &decoded);
 		}
