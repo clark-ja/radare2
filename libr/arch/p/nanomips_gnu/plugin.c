@@ -1156,6 +1156,33 @@ static bool nanomips_esil_effective_address(RStrBuf *esil, const struct nanomips
 	return true;
 }
 
+static bool nanomips_esil_scalar_memory(const struct nanomips_opcode *opcode) {
+	return !name_is (opcode, "ll")
+		&& !name_is (opcode, "lle")
+		&& !name_is (opcode, "llwp")
+		&& !name_is (opcode, "llwpe")
+		&& !name_is (opcode, "lwm")
+		&& !name_is (opcode, "sc")
+		&& !name_is (opcode, "sce")
+		&& !name_is (opcode, "scwp")
+		&& !name_is (opcode, "scwpe")
+		&& !name_is (opcode, "swm")
+		&& !name_is (opcode, "swpc")
+		&& !name_is (opcode, "ualwm")
+		&& !name_is (opcode, "uaswm");
+}
+
+static bool nanomips_esil_signed_load(const struct nanomips_opcode *opcode) {
+	return name_is (opcode, "lb")
+		|| name_is (opcode, "lbe")
+		|| name_is (opcode, "lbx")
+		|| name_is (opcode, "lh")
+		|| name_is (opcode, "lhe")
+		|| name_is (opcode, "lhx")
+		|| name_is (opcode, "lhxs")
+		|| name_is (opcode, "ualh");
+}
+
 static bool nanomips_esil_memory(RAnalOp *op, const struct nanomips_opcode *opcode, const NanomipsDecoded *decoded) {
 	const bool load = op->type == R_ANAL_OP_TYPE_LOAD;
 	const int base_index = nanomips_memory_base (decoded);
@@ -1189,10 +1216,10 @@ static bool nanomips_esil_memory(RAnalOp *op, const struct nanomips_opcode *opco
 			return true;
 		}
 		r_strbuf_appendf (&op->esil, ",[%d],%s,=", width, value_reg);
-		if (name_is (opcode, "lb")) {
+		if (nanomips_esil_signed_load (opcode) && width == 1) {
 			r_strbuf_appendf (&op->esil, ",8,%s,~=", value_reg);
 			op->sign = true;
-		} else if (name_is (opcode, "lh") || name_is (opcode, "lhxs")) {
+		} else if (nanomips_esil_signed_load (opcode) && width == 2) {
 			r_strbuf_appendf (&op->esil, ",16,%s,~=", value_reg);
 			op->sign = true;
 		}
@@ -1620,17 +1647,8 @@ static void nanomips_fill_esil(RAnalOp *op, const struct nanomips_opcode *opcode
 		nanomips_esil_save_restore (op, opcode, decoded);
 	} else if (name_is (opcode, "lwm")) {
 		nanomips_esil_lwm (op, decoded);
-	} else if ((op->type == R_ANAL_OP_TYPE_LOAD
-			&& (name_is (opcode, "lb") || name_is (opcode, "lbu")
-				|| name_is (opcode, "lh") || name_is (opcode, "lhu")
-				|| name_is (opcode, "lhux") || name_is (opcode, "lhuxs")
-				|| name_is (opcode, "lhxs") || name_is (opcode, "lw")
-				|| name_is (opcode, "lwpc") || name_is (opcode, "lwxs")))
-			|| (op->type == R_ANAL_OP_TYPE_STORE
-				&& (name_is (opcode, "sb") || name_is (opcode, "sh")
-					|| name_is (opcode, "shx") || name_is (opcode, "shxs")
-					|| name_is (opcode, "sw") || name_is (opcode, "swx")
-					|| name_is (opcode, "swxs")))) {
+	} else if ((op->type == R_ANAL_OP_TYPE_LOAD || op->type == R_ANAL_OP_TYPE_STORE)
+			&& nanomips_esil_scalar_memory (opcode)) {
 		nanomips_esil_memory (op, opcode, decoded);
 	} else if (name_is (opcode, "bc")) {
 		nanomips_esil_direct_jump (op, decoded);

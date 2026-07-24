@@ -176,6 +176,52 @@ EXPECT=<<EOF
 EOF
 RUN
 
+NAME=nanoMIPS ESIL indexed EVA and unaligned memory semantics
+FILE=malloc://1024
+ARGS=-w -a nanomips -b 32
+CMDS=<<EOF
+wx a6200720a620072185a4000285a4002285a4001585a4000a85a40029
+wx 80 @ 0x103
+wx 80 @ 0x110
+wx 0080 @ 0x120
+wx 12345678 @ 0x130
+s 0
+aei
+ar > /dev/null
+ar a1=0x100
+ar a2=3
+aes
+ar a0
+aes
+ar a0
+ar a1=0x110
+aes
+ar a0
+ar a1=0x120
+aes
+ar a0
+ar a1=0x130
+aes
+ar a0
+ar a0=0xabcdef55
+ar a1=0x140
+aes
+pv1 @ 0x140
+ar a1=0x150
+aes
+pv2 @ 0x150
+EOF
+EXPECT=<<EOF
+0xffffff80
+0x00000080
+0xffffff80
+0xffff8000
+0x78563412
+0x55
+0xef55
+EOF
+RUN
+
 NAME=nanoMIPS ESIL unary integer transformation semantics
 FILE=malloc://1024
 ARGS=-w -a nanomips -b 32
